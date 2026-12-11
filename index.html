@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>牌桌俱樂部</title>
+<meta name="claude:search" content="手機上玩的牌桌遊戲大廳，有射龍門、台灣麻將、百家樂、德州撲克、大老二、二十一點和橋牌，籌碼共用。可以單人對電腦，也能開房連線對戰，有成長率排行榜。暖色磨砂玻璃介面，射龍門有 3D 實體牌桌。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 熟人開的私人牌室，溫暖、安靜、每張桌子都有自己的顏色
+   IDEA: 走進牌室先看到一排牌桌，每張桌布顏色不同，籌碼放在門口櫃檯（右上角）
+   PICTURE: 首頁每個遊戲是一小塊桌布，上面擺著那個遊戲的牌
+   COLOUR and TYPE: 米灰底、深褐字；桌布各自低飽和；標題 Noto Serif TC、介面 Noto Sans TC
+   LAYOUT: 頂列（名稱／籌碼）→ 遊戲桌卡片格 → 戰績；進遊戲後頂列保留，下面換成該桌 */
+:root{color-scheme:light;--bg:light-dark(#ebe4d7,#1a1815);--ink:light-dark(#3a322b,#e9e1d3);--mut:light-dark(#7a6c5f,#a69a8c);--panel:light-dark(#f5efe4,#25211d);--line:light-dark(#d8ccb8,#3c352e);--gold:#c9a45c;--hi:#e0b65a;--red:#9a3a2d;--grn:#3d6a3a;--card:#f6f0e3;--cardS:#d6cab2}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border-radius:12px;padding:0 14px}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+input{font:inherit;font-size:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 8px) 12px 8px}
+.top .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:8px}
+.logo{margin-right:auto;font:900 21px/1 "Noto Serif TC",serif;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.backb{background:var(--panel);border:1px solid var(--line);padding:0 12px;font-size:14px;white-space:nowrap}
+.gname{margin-right:auto;font:900 19px/1.1 "Noto Serif TC",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wallet{margin-left:0;display:flex;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 3px 3px 12px;gap:8px;flex:none}
+.wallet .cn{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:16px;display:flex;align-items:center;gap:6px}
+.wallet .cn.neg{color:var(--red)}
+.chipi{width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,var(--gold) 0 38%,#8a6a2e 40% 52%,var(--gold) 54%);flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.wallet button{min-height:36px;height:36px;width:36px;padding:0;border-radius:50%;background:var(--grn);color:#f3efe3;font-size:22px;line-height:1}
+.flash{animation:fl .6s}
+@keyframes fl{30%{transform:scale(1.12)}}
+</style>
+<header class="top"><div class="in" id="topIn">
+  <div class="logo" id="logo">牌桌俱樂部</div>
+  <button class="ibtn" id="themeTop" aria-label="切換深淺色"></button><button class="ibtn" id="muteTop" aria-label="音效"></button><button class="ibtn" id="helpTop" aria-label="連線說明"><b style="font:900 18px 'Noto Serif TC',serif">?</b></button>
+  <div class="wallet"><span class="cn" id="wal"><span class="chipi"></span><span id="walN">0</span></span><button id="addBtn" aria-label="新增籌碼">＋</button></div>
+</div></header>
+
+<style>
+.page{max-width:720px;margin:0 auto;padding:14px 12px 30px}
+.hero{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 2px 12px}
+.hero h1{font:900 30px/1.1 "Noto Serif TC",serif;margin:0;text-wrap:balance}
+.hero p{margin:0;color:var(--mut);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:620px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.gc{position:relative;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:0;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.gc .art{height:104px;position:relative;overflow:hidden;background:radial-gradient(120% 100% at 50% 30%,var(--f1),var(--f2));box-shadow:inset 0 -6px 12px rgba(0,0,0,.18)}
+.gc .tx{padding:9px 12px 11px}
+.gc b{display:block;font:900 19px/1.2 "Noto Serif TC",serif}
+.gc span.d{font-size:13px;color:var(--mut);line-height:1.4;display:block}
+.gc .net{position:absolute;right:8px;top:8px;font-size:12px;background:rgba(20,16,12,.55);color:#f3ead8;border-radius:999px;padding:2px 8px;font-variant-numeric:tabular-nums}
+.gc:active{transform:scale(.985)}
+.hist{margin-top:18px}
+.hist h2{font:700 17px "Noto Serif TC",serif;margin:0 0 6px}
+.hist ul{list-style:none;margin:0;padding:0}
+.hist li{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.hist li .v{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.pos{color:var(--grn)}.neg{color:var(--red)}
+.mut{color:var(--mut)}
+</style>
+
+<style>
+/* 共用：撲克牌 */
+.pc{--w:var(--cw,52px);width:var(--w);height:calc(var(--w)*1.4);border-radius:calc(var(--w)*.12);background:var(--card);box-shadow:inset 0 0 0 1px #ddd1b9,0 2px 5px rgba(0,0,0,.28);position:relative;flex:none;color:#2c2724;font-family:"Noto Serif TC",Georgia,serif;display:inline-block;vertical-align:top;user-select:none}
+.pc.r{color:var(--red)}
+.pc .ix{position:absolute;left:calc(var(--w)*.08);top:calc(var(--w)*.05);font-weight:900;font-size:calc(var(--w)*.36);line-height:.95;text-align:center}
+.pc .ix i{display:block;font-style:normal;font-size:calc(var(--w)*.3)}
+.pc .pp{position:absolute;right:calc(var(--w)*.1);bottom:calc(var(--w)*.06);font-size:calc(var(--w)*.56);line-height:1}
+.pc.bk{background:repeating-linear-gradient(45deg,#7c3a31 0 5px,#6d322a 5px 10px);box-shadow:inset 0 0 0 3px var(--card),inset 0 0 0 4px var(--gold),0 2px 5px rgba(0,0,0,.28)}
+.pc.sel{transform:translateY(-12px);box-shadow:inset 0 0 0 1px #ddd1b9,0 0 0 2px var(--hi),0 6px 10px rgba(0,0,0,.3)}
+.pc.dim{filter:brightness(.72)}
+.pc.deal{animation:dl .35s ease-out}
+@keyframes dl{from{transform:translateY(-30px) rotate(-8deg);opacity:0}}
+.mj-rows{width:100%;border-collapse:collapse;font-size:15px}.mj-rows td{padding:6px 2px;border-bottom:1px solid var(--line)}.mj-rows td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* 右下角說明按鈕 */
+.helpfab{position:fixed;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:40;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 6px;border-radius:999px;background:#2f4c45;color:#eef3ee;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.28)}
+.helpfab span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--gold);color:#2b2216;font:900 18px "Noto Serif TC",serif}
+.page{padding-bottom:84px}
+body.ingame .helpfab{padding:0;width:44px;justify-content:center}body.ingame .helpfab{font-size:0;gap:0}body.ingame .helpfab span{width:44px;height:44px;font-size:20px}
+.guide h4{font:700 17px "Noto Serif TC",serif;margin:18px 0 6px;display:flex;align-items:center;gap:8px}
+.guide h4 i{font-style:normal;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#2f4c45;color:#eef3ee;font:700 13px "Noto Sans TC"}
+.guide ol,.guide ul{padding-left:22px;margin:4px 0}.guide li{margin:4px 0}
+.guide .note{background:var(--bg);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:8px}
+.guide table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}.guide td:first-child{white-space:nowrap}.guide td,.guide th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.guide th{color:var(--mut);font-weight:500}
+/* 排行榜 */
+.me-card{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+.me-card>div:first-child{display:flex;flex-direction:column}.me-card b{font:900 26px/1.1 "Noto Serif TC",serif}
+.rkrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border-bottom:1px solid var(--line);border-radius:0;padding:10px 2px;min-height:56px}
+.rkrow .no{width:28px;font:900 18px "Noto Serif TC",serif;text-align:center;color:var(--mut)}.rkrow .nm{flex:1}.rkrow b{font-size:18px;font-variant-numeric:tabular-nums}
+.rkrow.me{background:color-mix(in srgb,var(--gold) 14%,transparent)}
+.statgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.statgrid>div{background:var(--bg);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column}.statgrid b{font-size:20px;font-variant-numeric:tabular-nums}
+.rk{width:100%;border-collapse:collapse;font-size:14px}.rk th,.rk td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.rk th:first-child,.rk td:first-child{text-align:left}.rk th{color:var(--mut);font-weight:500}
+.loglist{list-style:none;margin:0;padding:0}.loglist li{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px}
+/* 共用：思考中、動作播報 */
+.thinking{display:inline-flex;align-items:center;gap:6px;font-size:12px;border-radius:999px;padding:1px 8px;background:rgba(224,182,90,.22);color:#f6e7bf;white-space:nowrap}
+.thinking::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--hi);animation:thk 1s infinite}
+@keyframes thk{50%{opacity:.2}}
+.ann{min-height:24px;text-align:center;font-size:14px;color:#f6eedf;margin-top:6px}
+.ann b{color:var(--hi)}
+.ann.pop{animation:annp .4s ease-out}@keyframes annp{from{transform:scale(1.15);opacity:0}}
+.hinfo{font-size:13px;color:var(--mut);line-height:1.5}
+.hinfo b{color:var(--ink)}
+/* 共用：牌桌、按鈕、彈窗 */
+.felt{border-radius:22px;padding:12px;color:#ecebe2;position:relative;background:radial-gradient(130% 100% at 50% 35%,var(--f1),var(--f2));box-shadow:inset 0 0 0 3px rgba(255,255,255,.08),0 8px 20px rgba(0,0,0,.22)}
+.btn{font-weight:700;font-size:16px;min-height:48px}
+.b1{background:var(--red);color:#f8f1e4;box-shadow:inset 0 -3px 0 rgba(0,0,0,.22)}
+.b2{background:#2f4c45;color:#eef3ee;box-shadow:inset 0 -3px 0 rgba(0,0,0,.22)}
+.b3{background:var(--panel);border:1px solid var(--line);color:var(--mut)}
+.b4{background:var(--gold);color:#2b2216;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{background:var(--bg);border:1px solid var(--line);font-size:14px;min-height:40px}
+.seg button.on{background:#2f4c45;color:#eef3ee;border-color:#2f4c45}
+.chipbtn{width:52px;height:52px;border-radius:50%;padding:0;font-weight:700;font-size:13px;color:#fbf6ea;background:radial-gradient(circle,var(--c) 0 50%,rgba(255,255,255,.9) 51% 56%,var(--c) 57%);box-shadow:0 2px 4px rgba(0,0,0,.3),inset 0 0 0 3px rgba(0,0,0,.12)}
+.modal{position:fixed;inset:0;background:rgba(18,16,13,.55);display:none;align-items:flex-end;justify-content:center;z-index:50;padding:10px}
+.modal.on{display:flex}
+.sheet{background:var(--panel);color:var(--ink);border-radius:20px;max-width:560px;width:100%;padding:18px 16px 14px;max-height:88vh;overflow:auto}
+.sheet h3{font:900 23px/1.2 "Noto Serif TC",serif;margin:0 0 8px}
+.sheet h4{font-size:15px;margin:14px 0 6px}
+.sheet p,.sheet li{font-size:15px;line-height:1.65}
+.sheet ul{padding-left:20px;margin:4px 0}
+.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.btnrow .full{grid-column:1/-1}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%) translateY(20px);opacity:0;background:#2b2620;color:#f3ead8;padding:10px 16px;border-radius:12px;font-size:14px;z-index:60;transition:.25s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.bigban{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%) scale(.6);opacity:0;pointer-events:none;background:rgba(18,20,18,.86);color:#f6efe2;border-radius:16px;padding:10px 22px;text-align:center;box-shadow:0 0 0 2px var(--gold);transition:.25s;white-space:nowrap;z-index:5}
+.bigban.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.bigban b{display:block;font:900 36px/1.15 "Noto Serif TC",serif;color:var(--hi)}
+.bigban span{font-size:14px}
+.betbar{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.betbar .amt{font:900 30px/1 "Noto Serif TC",serif;font-variant-numeric:tabular-nums;text-align:center;flex:1}
+.betbar .amt small{display:block;font:400 12px "Noto Sans TC";color:var(--mut);margin-top:3px}
+.pm{width:50px;font-size:24px;background:var(--bg);border:1px solid var(--line)}
+</style>
+
+<style>
+/* ===== v2 視覺系統 ===== */
+:root{--mut:#66594d;--noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+/* 牌桌：全站統一木框＋細金線＋絨布顆粒 */
+.felt{padding:14px;background:var(--noise),radial-gradient(130% 100% at 50% 35%,var(--f1),var(--f2));box-shadow:inset 0 0 0 5px #6b4a33,inset 0 0 0 7px #4a3222,inset 0 0 0 8px rgba(224,182,90,.32),inset 0 0 44px rgba(0,0,0,.35),0 10px 22px rgba(40,28,18,.28)}
+/* 4 人桌在寬螢幕放寬 */
+body.wide .page,body.wide .top .in{max-width:1020px}
+/* 撲克牌：A 大花色、人頭牌徽章、牌背菱格雙金邊 */
+.pc .ix{letter-spacing:-.06em}
+.pc .ace{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--w)*.72);line-height:1}
+.pc .fc{position:absolute;left:24%;right:12%;top:26%;bottom:10%;border:1.5px solid currentColor;border-radius:calc(var(--w)*.08);display:grid;place-items:center;opacity:.9;font:900 calc(var(--w)*.42)/1 "Noto Serif TC",serif;background:linear-gradient(160deg,rgba(201,164,92,.18),transparent 60%)}
+.pc .fc::before{content:"";position:absolute;top:calc(var(--w)*-.06);left:50%;width:calc(var(--w)*.22);height:calc(var(--w)*.1);transform:translateX(-50%);background:currentColor;clip-path:polygon(0 100%,0 30%,25% 70%,50% 0,75% 70%,100% 30%,100% 100%)}
+.pc.bk{background:repeating-linear-gradient(45deg,rgba(255,255,255,.07) 0 2px,transparent 2px 7px),repeating-linear-gradient(-45deg,rgba(255,255,255,.07) 0 2px,transparent 2px 7px),linear-gradient(160deg,#84402f,#5e2a22);box-shadow:inset 0 0 0 3px var(--card),inset 0 0 0 4px var(--gold),inset 0 0 0 6px #6d322a,inset 0 0 0 7px rgba(201,164,92,.6),0 2px 5px rgba(0,0,0,.28)}
+/* 籌碼：邊緣刻度、厚度、選中上浮 */
+.chipbtn{background:radial-gradient(circle,var(--c) 0 44%,rgba(255,255,255,.92) 45% 49%,var(--c) 50% 64%,transparent 65%),repeating-conic-gradient(rgba(255,255,255,.9) 0 11deg,var(--c) 11deg 45deg);box-shadow:0 3px 0 rgba(0,0,0,.28),0 4px 8px rgba(0,0,0,.2);transition:transform .15s,box-shadow .15s}
+.chipbtn.on{transform:translateY(-6px);box-shadow:0 0 0 3px var(--hi),0 9px 0 rgba(0,0,0,.2),0 0 16px rgba(224,182,90,.7);outline:none!important}
+/* 彈窗：桌機置中、淡入 */
+@media(min-width:620px){.modal{align-items:center}}
+.modal.on .sheet{animation:shIn .22s ease-out}@keyframes shIn{from{opacity:0;transform:translateY(16px)}}
+/* 橫幅：偏上、可換行，不擋住關鍵牌 */
+.bigban{top:24%;white-space:normal;max-width:88%;width:max-content;padding:8px 20px}
+.bigban b{font-size:clamp(22px,7vw,34px)}
+.bigban.big{box-shadow:0 0 0 2px var(--gold),0 0 40px rgba(224,182,90,.75);animation:bigG 1s ease-in-out 2}@keyframes bigG{50%{box-shadow:0 0 0 3px var(--hi),0 0 70px rgba(224,182,90,.95)}}
+/* 大廳卡片 */
+.gc{transition:transform .18s,box-shadow .18s,border-color .18s}
+@media(hover:hover){.gc:hover{transform:translateY(-3px);box-shadow:0 10px 20px rgba(60,40,20,.15);border-color:var(--gold)}.gc:hover .art{filter:brightness(1.08)}}
+.gc .art{background:var(--noise),radial-gradient(120% 100% at 50% 30%,var(--f1),var(--f2));box-shadow:inset 0 0 0 3px #6b4a33,inset 0 -6px 12px rgba(0,0,0,.18)}
+.gc .art>*{filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}
+.gc.rank .art{display:grid;place-items:center}
+/* 頂列小圖示鈕 */
+.ibtn{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;flex:none;color:var(--ink)}
+.ibtn svg{width:20px;height:20px}
+@media(max-width:559px){#themeTop{display:none}}
+.helpfab{display:none!important}
+
+.ntcd{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:999px;background:#e0b65a;color:#2b2622;font-weight:800;font-size:13px}
+#ntReady{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;background:rgba(43,38,34,.92);color:#f6eedf;padding:7px 14px;border-radius:999px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+/* ===== 溫潤磨砂玻璃（v3）=====
+   原則：玻璃只用在大容器（頂列、面板、彈窗、橫幅）；牌面一律不透明；
+   座位等桌上元素只用半透明底，不套 backdrop-filter（桌布是單色，模糊看不出差別，只會拖慢手機） */
+:root{
+  --red:light-dark(#9a3a2d,#ec9585);--grn:light-dark(#3d6a3a,#9ccf95);--mut:light-dark(#66594d,#b3a796);
+  --accent:#9a3a2d;--accent2:#2f4c45;
+  --g1:light-dark(rgba(255,251,244,.52),rgba(52,47,42,.45));
+  --g2:light-dark(rgba(251,247,239,.74),rgba(40,36,32,.7));
+  --g3:light-dark(rgba(252,249,243,.86),rgba(34,31,28,.86));
+  --gB:light-dark(rgba(122,100,78,.2),rgba(255,255,255,.1));
+  --gHi:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.1));
+  --gSh:light-dark(0 8px 24px rgba(80,60,40,.12),0 10px 28px rgba(0,0,0,.4));
+  --blur1:blur(12px) saturate(140%);--blur2:blur(18px) saturate(160%);--blur3:blur(24px) saturate(180%);
+}
+:root[data-theme=dark]{--panel:#25211d}
+html{background:var(--bg)}
+body{background:transparent;position:relative}
+/* 背景光場：固定一層，只畫一次，不動 */
+body::before{content:'';position:fixed;inset:-10%;z-index:-1;pointer-events:none;
+  background:radial-gradient(38% 32% at 12% 8%,light-dark(rgba(232,190,150,.45),rgba(150,90,60,.18)),transparent 70%),
+    radial-gradient(40% 36% at 92% 22%,light-dark(rgba(170,196,178,.42),rgba(60,110,90,.16)),transparent 70%),
+    radial-gradient(46% 40% at 30% 78%,light-dark(rgba(196,180,214,.34),rgba(90,80,130,.16)),transparent 70%),
+    radial-gradient(40% 34% at 88% 88%,light-dark(rgba(226,206,160,.4),rgba(130,110,60,.14)),transparent 70%),var(--bg)}
+/* 三層玻璃 */
+.top{background:var(--g2);backdrop-filter:var(--blur2);-webkit-backdrop-filter:var(--blur2);border-bottom:1px solid var(--gB);box-shadow:inset 0 -1px 0 var(--gHi)}
+.panel,.gc,.wallet,.ibtn,.b3,.backb,.roads,.g-baccarat .roads{background:var(--g1);border:1px solid var(--gB);box-shadow:inset 0 1px 0 var(--gHi)}
+.panel,.gc{backdrop-filter:var(--blur1);-webkit-backdrop-filter:var(--blur1);box-shadow:inset 0 1px 0 var(--gHi),var(--gSh)}
+.panel.bb,.raise.panel,.g-bridge .bb{background:var(--g2);backdrop-filter:var(--blur2);-webkit-backdrop-filter:var(--blur2)}
+.sheet{background:var(--g3);backdrop-filter:var(--blur3);-webkit-backdrop-filter:var(--blur3);border:1px solid var(--gB);box-shadow:inset 0 1px 0 var(--gHi),0 20px 50px rgba(0,0,0,.3)}
+.modal{background:light-dark(rgba(60,48,36,.32),rgba(0,0,0,.55))}
+.toast,#ntReady{background:light-dark(rgba(43,38,34,.82),rgba(240,232,218,.9));color:light-dark(#f6eedf,#2b2622);backdrop-filter:var(--blur3);-webkit-backdrop-filter:var(--blur3);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 22px rgba(0,0,0,.25)}
+.statgrid>div{background:var(--g1);border:1px solid var(--gB)}
+/* 按鈕層級：主＝實心；次＝玻璃描邊 */
+.b1{background:var(--accent);color:#fbf4e6;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -3px 0 rgba(0,0,0,.2),0 4px 10px rgba(154,58,45,.25)}
+.b2{background:var(--accent2);color:#eef3ee;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -3px 0 rgba(0,0,0,.2)}
+.b3{color:var(--ink)}
+.felt .b3{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#f3ede1}
+/* 首頁：3 欄時第一張跨兩欄，8 張剛好排滿 */
+@media(min-width:620px){.grid>.gc:first-child{grid-column:span 2}}
+.gc .art{background:var(--noise),radial-gradient(120% 100% at 50% 30%,var(--f1),var(--f2));box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),inset 0 -10px 18px rgba(0,0,0,.22)}
+.gc .art>*{transform-origin:center}
+.gc::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-120%);transition:transform .7s}
+@media(hover:hover){.gc:hover::after{transform:translateX(120%)}}
+/* 牌桌外框：低飽和彩透玻璃框＋細高光＋絨布 */
+.felt,html body .g-mahjong .tbl,html body .g-bigtwo .tbl2{border:7px solid color-mix(in srgb,var(--f1,#2f4c45) 55%,rgba(255,255,255,.45));
+  background:var(--noise),radial-gradient(130% 100% at 50% 35%,var(--f1),var(--f2)) padding-box;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),inset 0 0 40px rgba(0,0,0,.3),0 0 0 1px light-dark(rgba(255,255,255,.7),rgba(255,255,255,.12)),0 14px 30px light-dark(rgba(70,50,30,.2),rgba(0,0,0,.45))}
+html body .g-mahjong .tbl{--f1:#34574e;--f2:#1f3832}
+html body .g-bigtwo .tbl2{--f1:#3d3f5c;--f2:#26283c}
+/* 桌上元素：半透明玻璃（不模糊） */
+.g-mahjong .seatT,.g-mahjong .seatS,.g-bigtwo .b2s,.g-holdem .seat,.g-holdem .me,.g-bigtwo .core2,.g-mahjong .core,.g-bridge .auc{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.g-mahjong .seatT.on,.g-mahjong .seatS.on,.g-bigtwo .b2s.on,.g-holdem .seat.on,.g-holdem .me.on{background:rgba(224,182,90,.16);border-color:rgba(224,182,90,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 0 14px rgba(224,182,90,.3)}
+.g-mahjong .seatT.warn,.g-mahjong .seatS.warn{border-color:rgba(222,96,80,.85)}
+/* 大橫幅：輕盈霧面 */
+.bigban{background:rgba(28,26,22,.62);backdrop-filter:var(--blur3);-webkit-backdrop-filter:var(--blur3);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 0 0 1px rgba(224,182,90,.7),0 10px 30px rgba(0,0,0,.35)}
+.g-baccarat .bigban{top:66%}
+/* 牌面：不透明象牙＋內高光＋立體陰影 */
+.pc{box-shadow:inset 0 0 0 1px #d9ccb3,inset 0 1px 0 #fffdf6,0 1px 1px rgba(0,0,0,.18),0 3px 7px rgba(0,0,0,.24)}
+.pc.bk{background:repeating-linear-gradient(60deg,rgba(255,236,200,.1) 0 1px,transparent 1px 6px),repeating-linear-gradient(-60deg,rgba(255,236,200,.1) 0 1px,transparent 1px 6px),linear-gradient(160deg,#7e3c2e,#552620);
+  box-shadow:inset 0 0 0 2.5px var(--card),inset 0 0 0 3.5px #c9a45c,inset 0 0 0 5px rgba(255,255,255,.08),0 3px 7px rgba(0,0,0,.28)}
+.g-mahjong .t{box-shadow:inset 0 -3px 0 var(--tileS),inset 0 1px 0 rgba(255,255,255,.9),0 2px 4px rgba(0,0,0,.28)}
+/* 麻將：手牌改放在磨砂托條上，換行也不穿幫 */
+html body .g-mahjong .tbl .hand{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:8px 4px 6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+html body .g-mahjong .tbl .hand .t{box-shadow:inset 0 -3px 0 var(--tileS),inset 0 1px 0 rgba(255,255,255,.9),0 2px 4px rgba(0,0,0,.28)}
+html body .g-mahjong .tbl .hand .t.sel{box-shadow:inset 0 -3px 0 var(--tileS),0 0 0 2px var(--hi),0 6px 10px rgba(0,0,0,.25)}
+html body .g-mahjong .tbl .hand .t.newt{box-shadow:inset 0 -3px 0 var(--tileS),0 0 0 2px #6fa58c}
+.g-mahjong .rack,.g-bigtwo .rack{height:5px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.25);box-shadow:none}
+.g-mahjong .rack{display:none}
+/* 百家樂：細金線玻璃格 */
+.g-baccarat .spot{background:rgba(255,255,255,.07)!important;border:1px solid rgba(224,182,90,.5)!important}
+.g-baccarat .spot.P{background:rgba(80,120,170,.22)!important}.g-baccarat .spot.B{background:rgba(170,70,58,.24)!important}
+/* 橋牌：中央方位與身價 */
+.g-bridge .tk{position:relative}
+.g-bridge .tk .cmp{position:absolute;font:700 11px "Noto Sans TC";color:rgba(255,255,255,.32);pointer-events:none}
+.g-bridge .tk .cmp.v{color:rgba(240,150,130,.7)}
+.g-bridge .tk .cmp.n{top:0;left:50%;transform:translateX(-50%)}.g-bridge .tk .cmp.s{bottom:0;left:50%;transform:translateX(-50%)}
+.g-bridge .tk .cmp.w{left:0;top:50%;transform:translateY(-50%)}.g-bridge .tk .cmp.e{right:0;top:50%;transform:translateY(-50%)}
+@supports not (backdrop-filter:blur(1px)){.top,.panel,.gc,.sheet{background:var(--panel)}}
+/* ===== v4「牌室」：朱紅漆底＋象牙麻將牌＋玉綠牌身 =====
+   VOICE: 熱鬧、敢用顏色的台式牌室，像過年打牌那張桌子
+   IDEA: 介面上每塊東西都是一張麻將牌——象牙色牌面、底下露出厚厚的玉綠牌身，按下去會真的往下陷
+   PICTURE: 首頁的每個遊戲是一張立起來的大麻將牌，牌面開一扇窗看到那桌的桌布
+   COLOUR: 朱紅漆 #c22a1c（底）、象牙 #fbf2dc（牌面）、玉綠 #17805a（牌身）、籌碼黃 #ffc23a（主要動作、錢包）、墨 #2a1810
+   TYPE: 粉圓 Huninn 做標題與按鈕，Noto Sans TC 做內文 */
+:root{color-scheme:light;
+  --lac:#c22a1c;--lac2:#8e1910;--ivory:#fbf2dc;--ivory2:#f1e2c0;--jade:#17805a;--jade2:#0d5a3e;--chip:#ffc23a;--chip2:#c98a10;--inkD:#2a1810;
+  --bg:#a82115;--ink:#fff4df;--mut:#ffd8c6;--line:rgba(255,236,210,.22);--panel:rgba(255,240,220,.1);
+  --red:#ffd0bf;--grn:#b9f5cd;--hi:#ffc23a;--gold:#ffc23a;
+  --slab:0 6px 0 var(--edge,var(--jade)),0 7px 0 rgba(0,0,0,.25),0 14px 22px rgba(70,8,2,.35)}
+html{background:var(--lac2)}
+body{font-family:"Noto Sans TC",system-ui,sans-serif}
+body::before{background:
+  radial-gradient(120% 70% at 50% -10%,rgba(255,160,110,.45),transparent 60%),
+  radial-gradient(90% 60% at 50% 115%,rgba(60,0,0,.55),transparent 70%),
+  repeating-conic-gradient(from 45deg at 50% 50%,rgba(255,210,160,.06) 0 25%,transparent 0 50%) 0 0/26px 26px,
+  linear-gradient(180deg,#d03420,#a01d12 60%,#7f150c)}
+/* 牌面材質：在牌裡面的字是墨色 */
+.panel,.sheet,.gc,.me-card,.hist,.statgrid>div,.roads,.g-baccarat .roads,.slabin{--ink:#2a1810;--mut:#7d5b44;--line:#e6d2ad;--panel:#fff8e8;--bg:#f4e6c6;--red:#b3261e;--grn:#127347;color:var(--ink)}
+.panel,.sheet,.me-card,.hist,.roads,.g-baccarat .roads{background:linear-gradient(180deg,var(--ivory),var(--ivory2));border:0;border-radius:18px;box-shadow:var(--slab);backdrop-filter:none;-webkit-backdrop-filter:none}
+.hist{padding:12px 14px;margin-top:22px}
+.me-card{padding:14px 16px;margin-bottom:22px}
+.statgrid>div{background:#fff;border:1px solid var(--line)}
+/* 頂列：深漆木條＋金邊 */
+.top{background:linear-gradient(180deg,#7f150c,#5e0e07);border-bottom:2px solid #e2a83a;box-shadow:0 4px 14px rgba(40,4,0,.4);backdrop-filter:none;-webkit-backdrop-filter:none}
+.logo{font:400 24px/1 "Huninn","Noto Sans TC",sans-serif;color:var(--chip);text-shadow:0 2px 0 #5a0d06,0 3px 6px rgba(0,0,0,.35);letter-spacing:.02em}
+.gname{font:400 21px/1.1 "Huninn","Noto Sans TC",sans-serif;color:#fff4df}
+.backb,.ibtn{background:rgba(255,236,210,.12);border:1.5px solid rgba(255,214,160,.45);color:#fff4df;box-shadow:none}
+.wallet{background:linear-gradient(180deg,#ffd666,var(--chip));border:0;box-shadow:0 4px 0 var(--chip2),0 6px 10px rgba(0,0,0,.3);color:var(--inkD)}
+.wallet .cn{color:var(--inkD);font-family:"Huninn","Noto Sans TC",sans-serif;font-weight:400;font-size:18px}
+.wallet .cn.neg{color:#a3170d}
+#addBtn{background:var(--jade);color:#fff;box-shadow:inset 0 -3px 0 var(--jade2)}
+#themeTop,#themeBtn{display:none!important}
+/* 按鈕：每顆都是一張可以壓下去的牌 */
+.btn,.b1,.b2,.b3,.b4{font-family:"Huninn","Noto Sans TC",sans-serif;font-weight:400;letter-spacing:.02em;transition:transform .08s,box-shadow .08s}
+.b1,.b4{background:linear-gradient(180deg,#ffd666,var(--chip));color:var(--inkD);--edge:var(--chip2);box-shadow:0 5px 0 var(--chip2),0 8px 12px rgba(60,10,0,.3)}
+.b2{background:linear-gradient(180deg,#22a06f,var(--jade));color:#fff;--edge:var(--jade2);box-shadow:0 5px 0 var(--jade2),0 8px 12px rgba(0,30,10,.3)}
+.b3{background:linear-gradient(180deg,#fffaf0,var(--ivory2));color:var(--inkD);border:0;box-shadow:0 4px 0 #cfae73,0 6px 10px rgba(60,10,0,.22)}
+.b1:not(:disabled):active,.b2:not(:disabled):active,.b3:not(:disabled):active,.b4:not(:disabled):active{transform:translateY(4px);box-shadow:0 1px 0 var(--edge,#cfae73),0 2px 4px rgba(0,0,0,.2)}
+.b3{--edge:#cfae73}
+button:disabled{opacity:.45;filter:saturate(.5)}
+.felt .b3{background:rgba(255,240,220,.14);color:#fff4df;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+.seg button{background:rgba(255,240,220,.14);color:#fff4df;border:0}.seg button.on{background:var(--chip);color:var(--inkD);box-shadow:0 3px 0 var(--chip2)}
+.panel .seg button,.sheet .seg button{background:#fff;color:var(--inkD);box-shadow:0 3px 0 #dcc49a}
+.panel .seg button.on,.sheet .seg button.on{background:var(--chip);box-shadow:0 3px 0 var(--chip2)}
+/* 首頁 */
+.hero{align-items:flex-end;margin:10px 2px 18px}
+.hero h1{font:400 clamp(34px,10vw,52px)/1 "Huninn","Noto Sans TC",sans-serif;color:#fff4df;text-shadow:0 3px 0 #7a1209,0 6px 14px rgba(60,0,0,.45)}
+.hero p{color:var(--mut)}
+.me-card b{font-family:"Huninn","Noto Sans TC",sans-serif;font-weight:400;font-size:34px}
+.grid{gap:18px 14px;perspective:900px}
+/* 遊戲＝一張立起來的大麻將牌 */
+.gc{background:linear-gradient(180deg,#fffaf0,var(--ivory) 60%,var(--ivory2));border:0;border-radius:20px;padding:10px 10px 0;
+  box-shadow:0 9px 0 var(--jade),0 10px 0 var(--jade2),0 12px 0 rgba(0,0,0,.25),0 22px 26px rgba(60,6,0,.4);
+  transform:rotateX(9deg);transform-origin:50% 100%;backdrop-filter:none;-webkit-backdrop-filter:none;overflow:visible}
+.gc::after{display:none}
+.gc .art{border-radius:12px;height:108px;box-shadow:inset 0 3px 8px rgba(0,0,0,.45),inset 0 0 0 2px rgba(0,0,0,.15),0 1px 0 #fff}
+.gc .tx{padding:10px 4px 14px}
+.gc .tx b{font:400 21px/1.15 "Huninn","Noto Sans TC",sans-serif;color:var(--inkD)}
+.gc .tx .d{color:#7d5b44}
+.gc .net{top:16px;right:16px;background:var(--chip);color:var(--inkD);font-weight:700}
+.gc:active{transform:rotateX(9deg) translateY(5px);box-shadow:0 4px 0 var(--jade),0 5px 0 var(--jade2),0 8px 12px rgba(60,6,0,.35)}
+@media(hover:hover){.gc:hover{transform:rotateX(0) translateY(-4px);border-color:transparent;box-shadow:0 12px 0 var(--jade),0 13px 0 var(--jade2),0 15px 0 rgba(0,0,0,.25),0 30px 34px rgba(60,6,0,.45)}.gc:hover .art{filter:none}}
+.gc.rank{--jade:#b8860b;--jade2:#7a5806}
+@media(min-width:620px){.grid>.gc:first-child{grid-column:auto}}
+.hist h2{font:400 20px "Huninn","Noto Sans TC",sans-serif}
+.hist li{border-color:var(--line)}
+/* 籌碼按鈕更厚 */
+.chipbtn{box-shadow:0 4px 0 rgba(0,0,0,.35),0 7px 10px rgba(0,0,0,.25),inset 0 0 0 2px rgba(255,255,255,.25)}
+.chipbtn.on{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--chip),0 10px 0 rgba(0,0,0,.25),0 0 22px rgba(255,194,58,.9)}
+/* 牌桌：厚木邊、往下落的陰影 */
+.felt,html body .g-mahjong .tbl,html body .g-bigtwo .tbl2{border:0;
+  box-shadow:inset 0 0 0 6px #6b3b1f,inset 0 0 0 8px #3d200e,inset 0 0 0 9px rgba(255,194,58,.5),inset 0 0 46px rgba(0,0,0,.4),0 8px 0 #3d200e,0 9px 0 rgba(0,0,0,.3),0 20px 30px rgba(40,4,0,.45)}
+/* 彈窗、提示 */
+.modal{background:rgba(50,4,0,.55)}
+.sheet{border-radius:22px}
+.sheet h3{font:400 24px "Huninn","Noto Sans TC",sans-serif}
+.toast,#ntReady{background:var(--inkD);color:var(--chip);box-shadow:0 4px 0 #000,0 10px 20px rgba(0,0,0,.35)}
+.bigban{background:linear-gradient(180deg,#fffaf0,var(--ivory2));color:var(--inkD);box-shadow:0 6px 0 var(--jade),0 7px 0 var(--jade2),0 16px 24px rgba(0,0,0,.4);backdrop-filter:none;-webkit-backdrop-filter:none}
+.bigban b{font:400 clamp(26px,8vw,40px)/1.1 "Huninn","Noto Sans TC",sans-serif;color:#b3261e}
+.bigban.big{box-shadow:0 6px 0 var(--chip2),0 0 0 3px var(--chip),0 0 50px rgba(255,194,58,.9)}
+.rkrow.me{background:rgba(255,194,58,.22)}
+@media (orientation:landscape) and (max-height:540px){body.ingame .top{padding-top:calc(env(safe-area-inset-top) + 3px);padding-bottom:3px}body.ingame .page{padding-top:6px}}
+/* 彈窗的按鈕列永遠黏在底部，內容再長也按得到「下一局」 */
+.sheet{display:flex;flex-direction:column}
+.sheet>.btnrow:last-child{position:sticky;bottom:-14px;margin:14px -16px -14px;padding:12px 16px 16px;background:linear-gradient(rgba(241,226,192,0),var(--ivory2) 28%);z-index:2}
+.pc.r,.g-bridge .sts .rd{color:#b3261e}
+/* 3D 牌桌共用：牌室暗處＋畫布 */
+.felt.t3{padding:0 0 12px!important;background:radial-gradient(120% 90% at 50% 18%,#43281c,#150b07 75%)!important;overflow:hidden}
+.d3{position:relative;width:100%;aspect-ratio:1.4/1;max-height:56vh}
+.g-blackjack .d3{aspect-ratio:1.2/1}.g-baccarat .d3{aspect-ratio:1.45/1}
+.t3wrap{position:absolute;inset:0}
+.g-baccarat .felt.t3 .spots,.g-baccarat .felt.t3 .ann{margin-left:10px;margin-right:10px}
+.sides3{display:flex;justify-content:space-around;padding:12px 10px 0;font:400 20px "Huninn","Noto Sans TC",sans-serif;color:#f3e6cc;position:relative;z-index:2}
+.sides3 b{display:inline-grid;place-items:center;min-width:34px;height:34px;border-radius:10px;background:#fbf2dc;color:#2a1810;margin-left:6px}.sides3 .win b{background:#ffc23a;box-shadow:0 0 16px rgba(255,194,58,.8)}.t3wrap canvas{width:100%!important;height:100%!important;display:block;touch-action:manipulation}
+.g-holdem input[type=range]{accent-color:#ffc23a}
+/* ===== v5「絨布牌室」=====
+   VOICE: 一間有質感的私人牌室——摸得到的材質，不靠平面色塊
+   IDEA: 整個介面用牌桌本身的三種材料做：絨布（底與面板）、皮革（桌緣、頂列、次要按鈕）、黃銅（主要按鈕、錢包、名牌）
+   PICTURE: 首頁每個遊戲是一張迷你牌桌——皮革軟邊包住那桌的絨布，下面一塊黃銅名牌
+   COLOUR: 酒紅絨布 #8e1b17、深酒紅 #561010、皮革 #3b1a12、黃銅 #e8c56c/#a8792b、象牙 #f6ead0、縫線金 rgba(240,205,140,.5)
+   TYPE: 粉圓 Huninn（標題、按鈕、數字）＋ Noto Sans TC（內文） */
+:root{
+  --fiber:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.15 .55' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .9 0 0 0 .55 -.18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  --fiberD:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .7 -.25'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  --felt:#8e1b17;--feltD:#561010;--leather:#3b1a12;--leather2:#24100b;--brass1:#f6dc94;--brass2:#e0b55a;--brass3:#a8792b;--ivory:#f6ead0;--thread:rgba(240,205,140,.55);
+  --ink:#f6ead0;--mut:#e6c2aa;--line:rgba(240,205,140,.22);--panel:rgba(0,0,0,.16);--bg:#7a1612;--red:#ffb8a8;--grn:#b9efc6;
+  --brass:linear-gradient(180deg,var(--brass1),var(--brass2) 45%,var(--brass3) 52%,#d6a94f 100%);
+  --leatherG:radial-gradient(120% 140% at 50% 0%,#5a281b,var(--leather) 55%,var(--leather2))}
+html{background:var(--feltD)}
+/* 房間：酒紅絨布，有纖維、有毛流，四周壓暗 */
+body::before{background:var(--fiber),radial-gradient(110% 80% at 50% 25%,transparent 40%,rgba(30,0,0,.55)),linear-gradient(160deg,#a3221c,var(--felt) 45%,#6a120f)!important;background-size:180px 180px,auto,auto!important}
+/* 頂列：皮革軟墊桌緣＋一條黃銅邊 */
+.top{background:var(--fiberD),var(--leatherG)!important;background-size:160px 160px,auto!important;border-bottom:0!important;
+  box-shadow:inset 0 1px 0 rgba(255,220,180,.18),inset 0 -2px 0 var(--brass3),0 -1px 0 var(--brass1) inset,0 6px 16px rgba(20,0,0,.5)!important}
+.logo{color:var(--brass1)!important;text-shadow:0 1px 0 #000,0 -1px 0 rgba(255,230,170,.25)!important}
+.gname{color:var(--ivory)!important}
+.backb,.ibtn{background:rgba(255,230,200,.06)!important;border:1px solid rgba(240,205,140,.35)!important;color:var(--ivory)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 1px 2px rgba(0,0,0,.4)!important}
+/* 錢包：黃銅名牌 */
+.wallet{background:var(--brass)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(90,50,0,.5),0 2px 0 #6b4a17,0 4px 10px rgba(0,0,0,.45)!important}
+.wallet .cn{color:#3a2208!important;text-shadow:0 1px 0 rgba(255,240,200,.6)}
+#addBtn{background:var(--leatherG)!important;color:var(--brass1)!important;box-shadow:inset 0 1px 0 rgba(255,220,180,.2),0 1px 2px rgba(0,0,0,.5)!important}
+/* 面板：嵌進去的深色絨布，一圈金線縫邊 */
+.panel,.me-card,.hist,.roads,.g-baccarat .roads{--ink:#f6ead0;--mut:#e6c2aa;--line:rgba(240,205,140,.22);--panel:rgba(0,0,0,.16);--bg:rgba(0,0,0,.24);--red:#ffb8a8;--grn:#b9efc6;color:var(--ink)!important;
+  background:var(--fiber),radial-gradient(130% 120% at 50% 0%,#6e1612,#4a0d0b)!important;background-size:180px 180px,auto!important;border:0!important;border-radius:18px!important;
+  outline:1.5px dashed var(--thread);outline-offset:-7px;box-shadow:inset 0 2px 6px rgba(0,0,0,.55),inset 0 -1px 0 rgba(255,220,180,.08),0 1px 0 rgba(255,220,180,.15)!important}
+.me-card b,.hist h2{color:var(--brass1)}
+.statgrid>div{background:rgba(0,0,0,.2)!important;border:1px solid var(--line)!important;color:var(--ink)}
+/* 彈窗：象牙卡紙，金箔邊（長文字讀起來舒服） */
+.sheet{--ink:#2f1c12;--mut:#7d5b44;--line:#e3cfa9;--panel:#fffaf0;--bg:#f2e4c4;--red:#a8261c;--grn:#1d6b45;color:var(--ink)!important;
+  background:radial-gradient(140% 90% at 50% 0%,#fffaf0,#f3e5c6)!important;outline:0;box-shadow:inset 0 0 0 1px #fff,inset 0 0 0 4px #e8cf8f,inset 0 0 0 5px #b8893a,0 24px 50px rgba(0,0,0,.5)!important}
+.sheet .seg button{background:#fff!important;color:#2f1c12!important;box-shadow:0 1px 0 #d8c08f!important}
+.sheet .seg button.on{background:var(--brass)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 0 #7a5418!important}
+/* 按鈕：黃銅（主要）、皮革（次要）、絨布（其他） */
+.b1,.b4{background:var(--brass)!important;color:#3a2208!important;text-shadow:0 1px 0 rgba(255,240,200,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -2px 0 rgba(90,50,0,.35),0 3px 0 #6b4a17,0 6px 12px rgba(0,0,0,.4)!important}
+.b2{background:var(--fiberD),var(--leatherG)!important;background-size:160px 160px,auto!important;color:var(--brass1)!important;
+  box-shadow:inset 0 1px 0 rgba(255,220,180,.22),inset 0 -3px 6px rgba(0,0,0,.45),0 3px 0 #140703,0 6px 12px rgba(0,0,0,.4)!important}
+.b3{background:var(--fiber),linear-gradient(180deg,#7a1814,#5a0f0d)!important;background-size:180px 180px,auto!important;color:var(--ivory)!important;
+  outline:1px dashed rgba(240,205,140,.45);outline-offset:-5px;box-shadow:inset 0 1px 0 rgba(255,210,180,.18),0 3px 0 #2c0605,0 5px 10px rgba(0,0,0,.35)!important}
+.sheet .b3{background:#fffaf0!important;color:#2f1c12!important;outline:1px dashed #cfae73;box-shadow:0 2px 0 #cfae73,0 4px 8px rgba(80,40,0,.15)!important}
+.b1:not(:disabled):active,.b2:not(:disabled):active,.b3:not(:disabled):active,.b4:not(:disabled):active{transform:translateY(3px);box-shadow:inset 0 2px 6px rgba(0,0,0,.45),0 0 0 rgba(0,0,0,0)!important}
+.seg button{background:rgba(0,0,0,.18)!important;color:var(--ivory)!important;outline:1px dashed rgba(240,205,140,.3);outline-offset:-4px}
+.seg button.on{background:var(--brass)!important;color:#3a2208!important;outline:0}
+/* 首頁：每個遊戲是一張迷你牌桌 */
+.hero h1{color:var(--ivory)!important;text-shadow:0 2px 0 rgba(0,0,0,.45),0 -1px 0 rgba(255,220,180,.15)!important}
+.gc{background:var(--fiberD),var(--leatherG)!important;background-size:160px 160px,auto!important;border-radius:26px!important;padding:9px 9px 0!important;transform:none!important;
+  box-shadow:inset 0 2px 0 rgba(255,220,180,.2),inset 0 -6px 10px rgba(0,0,0,.5),0 2px 0 #140703,0 12px 22px rgba(20,0,0,.5)!important}
+.gc .art{border-radius:18px!important;background:var(--fiber),radial-gradient(120% 100% at 50% 30%,var(--f1),var(--f2))!important;background-size:180px 180px,auto!important;
+  box-shadow:inset 0 4px 10px rgba(0,0,0,.6),inset 0 0 0 1px rgba(0,0,0,.4),0 1px 0 rgba(255,220,180,.18)!important}
+.gc .art::after{content:'';position:absolute;inset:7px;border-radius:13px;border:1.5px dashed rgba(240,215,160,.35);pointer-events:none}
+.gc .tx{padding:9px 6px 12px!important}
+.gc .tx b{color:var(--brass1)!important;text-shadow:0 1px 0 #000}
+.gc .tx .d{color:#d9b9a0!important}
+.gc .net{background:var(--brass)!important;color:#3a2208!important;box-shadow:0 2px 0 #6b4a17}
+.gc:active{transform:translateY(2px)!important;box-shadow:inset 0 2px 0 rgba(255,220,180,.15),inset 0 -3px 6px rgba(0,0,0,.5),0 4px 10px rgba(20,0,0,.5)!important}
+@media(hover:hover){.gc:hover{transform:translateY(-3px)!important;box-shadow:inset 0 2px 0 rgba(255,220,180,.25),inset 0 -6px 10px rgba(0,0,0,.5),0 2px 0 #140703,0 18px 28px rgba(20,0,0,.55),0 0 0 1px var(--brass3)!important}}
+/* 牌桌外框：皮革軟邊包絨布 */
+.felt,html body .g-mahjong .tbl,html body .g-bigtwo .tbl2{border:0!important;border-radius:28px!important;
+  box-shadow:inset 0 0 0 9px #3b1a12,inset 0 2px 0 9px rgba(255,220,180,.18),inset 0 0 0 10px #160804,inset 0 0 0 11px rgba(224,181,90,.55),inset 0 6px 40px rgba(0,0,0,.45),0 3px 0 #140703,0 16px 30px rgba(20,0,0,.5)!important}
+.felt:not(.t3),html body .g-mahjong .tbl,html body .g-bigtwo .tbl2{background-image:var(--fiber),radial-gradient(130% 100% at 50% 35%,var(--f1),var(--f2))!important;background-size:180px 180px,auto!important}
+/* 提示、橫幅 */
+.toast,#ntReady{background:var(--fiberD),var(--leatherG)!important;color:var(--brass1)!important;box-shadow:inset 0 1px 0 rgba(255,220,180,.2),0 0 0 1px var(--brass3),0 10px 22px rgba(0,0,0,.45)!important}
+.bigban{background:radial-gradient(140% 90% at 50% 0%,#fffaf0,#f3e5c6)!important;color:#2f1c12!important;box-shadow:inset 0 0 0 3px #e8cf8f,inset 0 0 0 4px #b8893a,0 14px 26px rgba(0,0,0,.45)!important}
+.bigban b{color:#a8261c!important}
+@media(min-width:620px) and (max-width:899px){.grid>.gc:first-child{grid-column:span 2}}
+@media(min-width:900px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+.chipbtn{box-shadow:inset 0 0 0 1px rgba(0,0,0,.25),0 3px 0 rgba(0,0,0,.45),0 6px 10px rgba(0,0,0,.3)!important}
+.g-bridge .lv button.on{background:var(--brass)!important;color:#3a2208!important}
+.g-bridge .sts .rd{color:#ff9f8c!important}
+.chipbtn.on{box-shadow:0 0 0 2px var(--ivory),0 0 0 4px var(--brass2),0 8px 0 rgba(0,0,0,.25),0 0 22px rgba(240,200,110,.8)!important}
+</style>
+<main id="view" class="page"></main>
+
+<div class="modal" id="addM"><div class="sheet">
+  <h3>新增籌碼</h3>
+  <p class="mut" style="margin:0 0 10px">籌碼是虛擬的，所有遊戲共用這一個錢包。</p>
+  <p style="margin:0 0 10px;font-size:14px;background:var(--bg);border-radius:10px;padding:8px 10px">加進來的籌碼會算進「累計投入」，排行榜的成長率是用它當分母：加越多，同樣贏 1,000 的成長率就越低。</p>
+  <div class="row" id="addPre"></div>
+  <div style="display:flex;gap:8px;margin-top:10px"><input id="addIn" type="number" inputmode="numeric" min="1" placeholder="自訂數量" style="flex:1;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px"><button class="btn b2" id="addGo">加入</button></div>
+  <div class="btnrow"><button class="b3 full" data-close>關閉</button></div>
+</div></div>
+<button class="helpfab" id="helpBtn" aria-label="連線使用說明"><span>?</span>連線說明</button>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+// ===== 錢包與大廳 =====
+const KEY='club.v1';
+let S={chips:10000,log:[],net:{}};const START=10000;
+try{const t=JSON.parse(localStorage.getItem(KEY));if(t&&typeof t.chips==='number')S={...S,...t}}catch(e){}
+// 累計投入＝起始 10,000＋手動新增的籌碼；成長率＝(目前籌碼−累計投入)÷累計投入
+if(S.inv==null)S.inv=START+S.log.filter(l=>!l.g&&l.n>0).reduce((a,l)=>a+l.n,0);
+const LOAD_T=S.t||0; // 這台裝置打開時本地存檔的時間，用來跟帳號存檔比新舊
+S.stats=S.stats||{};S.rounds=S.rounds||0;S.hist=S.hist||[{t:Date.now(),c:S.chips,i:S.inv}];
+function norm(){if(S.inv==null)S.inv=START+(S.log||[]).filter(l=>!l.g&&l.n>0).reduce((a,l)=>a+l.n,0);S.log=S.log||[];S.net=S.net||{};S.stats=S.stats||{};S.rounds=S.rounds||0;S.hist=S.hist||[{t:Date.now(),c:S.chips,i:S.inv}]}
+const save=()=>{S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};cloudSync();pushAcct()};
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString();
+const sgn=n=>(n>0?'+':'')+fmt(n);
+const GAMES=[];let cur=null,curRoot=null;
+const wallet={
+  get:()=>S.chips,
+  // 變動籌碼：game 是遊戲 id，note 是說明
+  // opt.open：這筆是一局的開頭（下注），之後同遊戲的派彩會併進來，整局只留一筆淨輸贏
+  add(n,game,note,opt){n=Math.round(n);if(!n)return;S.chips+=n;
+    if(game){S.net[game]=(S.net[game]||0)+n}else if(n>0){S.inv+=n}
+    const e=S.log[0];if(game&&e&&e.open&&e.g===game){e.n+=n;if(note)e.m=note;e.open=!!(opt&&opt.open);e.t=Date.now()}
+    else S.log.unshift({t:Date.now(),n,g:game||'',m:note||'',open:!!(opt&&opt.open)});S.log=S.log.slice(0,40);save();showWallet(true)},
+  can:n=>S.chips>=n
+};
+function showWallet(fl){const w=$('wal');if(!walAnim)$('walN').textContent=fmt(S.chips);w.classList.toggle('neg',S.chips<0);if(fl){w.classList.remove('flash');void w.offsetWidth;w.classList.add('flash')}}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1800)}
+// 音效
+let AC=null;let mute=false;try{mute=localStorage.getItem('club.mute')==='1'}catch(e){}
+function sfx(kind){if(mute)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime;
+  const tone=(f,d,type='triangle',v=.16,at=0)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t+at);g.gain.exponentialRampToValueAtTime(.001,t+at+d);o.connect(g);g.connect(AC.destination);o.start(t+at);o.stop(t+at+d)};
+  if(kind==='card'){tone(2200,.03,'square',.03);tone(600,.05,'triangle',.08)}
+  if(kind==='chip'){tone(2600,.04,'sine',.08);tone(3100,.05,'sine',.06,.03)}
+  if(kind==='clack'){tone(1800,.05,'square',.05);tone(420,.08,'triangle',.12)}
+  if(kind==='call'){tone(330,.12);tone(495,.18,'triangle',.16,.08)}
+  if(kind==='win'){[523,659,784,1046].forEach((f,i)=>tone(f,.3,'triangle',.15,i*.09))}
+  if(kind==='lose'){tone(300,.25,'sawtooth',.06);tone(200,.35,'triangle',.1,.12)}
+  if(kind==='turn'){tone(880,.09,'sine',.1)}
+  if(kind==='big'){[392,523,659,784,1046,1318].forEach((f,i)=>tone(f,.45,'triangle',.16,i*.08));[1046,1318,1568].forEach((f,i)=>tone(f,.6,'sine',.1,.55+i*.12))}
+}catch(e){}}
+// ---- 背景音樂：用 WebAudio 即時演奏的五聲音階小調，不載任何檔案 ----
+// 音色是撥弦＋柔和長音，速度慢、音量小，跟音效分開開關
+const BGM={on:true,playing:false,timer:null,next:0,step:0,bus:null};
+try{BGM.on=localStorage.getItem('club.bgm')!=='0'}catch(e){}
+function bgmStart(){if(!BGM.on||mute||BGM.playing||document.hidden)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+  BGM.bus=AC.createGain();BGM.bus.gain.value=0;BGM.bus.gain.linearRampToValueAtTime(.55,AC.currentTime+2);
+  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2600;BGM.bus.connect(lp);lp.connect(AC.destination);
+  BGM.playing=true;BGM.next=AC.currentTime+.2;BGM.step=0;BGM.timer=setInterval(bgmTick,200)}catch(e){}}
+function bgmStop(){if(!BGM.playing)return;BGM.playing=false;clearInterval(BGM.timer);try{const b=BGM.bus;b.gain.cancelScheduledValues(AC.currentTime);b.gain.setValueAtTime(b.gain.value,AC.currentTime);b.gain.linearRampToValueAtTime(0,AC.currentTime+.6);setTimeout(()=>b.disconnect(),800)}catch(e){}}
+const PENTA=[0,2,4,7,9],ROOT=220,BEAT=60/76;
+// 四小節一循環：I–vi–IV–V 的五聲版本
+const CHORDS=[[0,4,7],[9,12,16],[5,9,12],[7,11,14]];
+let melIx=7;
+function note(semi,at,dur,vol,type='triangle'){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=ROOT*Math.pow(2,semi/12);
+  g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+.015);g.gain.exponentialRampToValueAtTime(.0008,at+dur);o.connect(g);g.connect(BGM.bus);o.start(at);o.stop(at+dur+.05)}
+function bgmTick(){if(!BGM.playing)return;while(BGM.next<AC.currentTime+.6){const t=BGM.next,s=BGM.step,bar=Math.floor(s/8)%4,ch=CHORDS[bar];
+  if(s%8===0)ch.forEach(n=>note(n-12,t,BEAT*7.5,.035,'sine'));          // 長音和弦墊底
+  if(s%4===0)note(ch[0]-24,t,BEAT*1.8,.06,'sine');                         // 低音
+  // 旋律：在五聲音階上小步隨機走，偶爾休息
+  if(Math.random()<(s%2?.45:.8)){melIx=Math.max(3,Math.min(12,melIx+[-2,-1,-1,0,1,1,2][Math.floor(Math.random()*7)]));
+    const semi=12*Math.floor(melIx/5)+PENTA[melIx%5];note(semi,t,BEAT*1.6,.05);if(Math.random()<.15)note(semi+12,t+.01,BEAT*.8,.018,'sine')}
+  BGM.next+=BEAT/2;BGM.step++}}
+function bgmSet(v){BGM.on=v;try{localStorage.setItem('club.bgm',v?'1':'0')}catch(e){}v?bgmStart():bgmStop()}
+document.addEventListener('pointerdown',()=>bgmStart(),{passive:true});
+document.addEventListener('visibilitychange',()=>{document.hidden?bgmStop():bgmStart()});
+// ---- 輸贏音效：贏越多越熱鬧、連贏音越來越高；輸就短短一聲帶過 ----
+let winStreak=0,walAnim=null;
+function bell(f,at,d=.5,v=.12){const t=AC.currentTime+at;[[1,1],[2.76,.35],[5.4,.12]].forEach(([m,g])=>{const o=AC.createOscillator(),gn=AC.createGain();o.type='sine';o.frequency.value=f*m;
+  gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(v*g,t+.006);gn.gain.exponentialRampToValueAtTime(.0005,t+d*(m>1?.5:1));o.connect(gn);gn.connect(AC.destination);o.start(t);o.stop(t+d+.05)})}
+function coin(at,v=.07){const t=AC.currentTime+at,f=2600+Math.random()*1800;[[1,1],[1.48,.6]].forEach(([m,g])=>{const o=AC.createOscillator(),gn=AC.createGain();o.type='sine';o.frequency.value=f*m;
+  gn.gain.setValueAtTime(v*g,t);gn.gain.exponentialRampToValueAtTime(.0004,t+.09+Math.random()*.08);o.connect(gn);gn.connect(AC.destination);o.start(t);o.stop(t+.2)})}
+function brass(f,at,d,v=.07){const t=AC.currentTime+at,o=AC.createOscillator(),o2=AC.createOscillator(),lp=AC.createBiquadFilter(),g=AC.createGain();o.type='sawtooth';o2.type='sawtooth';o.frequency.value=f;o2.frequency.value=f*1.004;
+  lp.type='lowpass';lp.frequency.setValueAtTime(600,t);lp.frequency.linearRampToValueAtTime(2600,t+.08);lp.frequency.linearRampToValueAtTime(1400,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.04);g.gain.setValueAtTime(v,t+d-.08);g.gain.linearRampToValueAtTime(0,t+d);o.connect(lp);o2.connect(lp);lp.connect(g);g.connect(AC.destination);o.start(t);o2.start(t);o.stop(t+d+.05);o2.stop(t+d+.05)}
+function duck(ms){try{if(BGM.playing){const g=BGM.bus.gain,t=AC.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(.12,t+.15);g.linearRampToValueAtTime(.55,t+ms/1000)}}catch(e){}}
+// 錢包數字往上跳，每跳一下一聲
+function countUp(from,to,ms,ticks){const el=$('walN');if(!el)return;clearInterval(walAnim);const t0=performance.now();let last=-1;
+  walAnim=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/ms),e=1-Math.pow(1-k,3);el.textContent=fmt(Math.round(from+(to-from)*e));
+    const step=Math.floor(k*ticks);if(step!==last&&!mute&&AC){last=step;try{coin(0,.035)}catch(_){}}
+    if(k>=1){clearInterval(walAnim);walAnim=null;showWallet(true)}},30)}
+// net：這局淨輸贏；stake：這局的「一注」大概多少，用來判斷算小贏還是大贏
+function result(net,stake,o={}){const r=net/Math.max(1,stake||1);
+  if(net>0){winStreak++;let tier=r<1?1:r<2.5?2:r<6?3:4;if(o.big)tier=Math.max(tier,3);if(o.jackpot)tier=4;
+    const up=Math.pow(2,Math.min(winStreak-1,6)/12);
+    setTimeout(()=>countUp(S.chips-net,S.chips,[0,500,900,1400,2200][tier],[0,6,12,22,36][tier]),tier>=3?350:120);
+    buzz([0,[25],[30,30,40],[40,30,40,30,90],[60,40,60,40,60,40,160]][tier]);
+    if(mute)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+      const C=523.25*up,maj=[1,1.26,1.498,2,2.52,3,4];
+      if(tier>=3)duck(tier===4?3200:2000);
+      if(tier===1){bell(C*1.5,0,.5);bell(C*2,.09,.7);for(let i=0;i<3;i++)coin(.15+i*.06)}
+      if(tier===2){[0,1,2,3].forEach((n,i)=>bell(C*maj[n],i*.075,.6));bell(C*maj[4],.32,.9,.1);for(let i=0;i<9;i++)coin(.25+i*.055+Math.random()*.03)}
+      if(tier===3){[0,1,2,3,4,5,6].forEach((n,i)=>bell(C*maj[n]/2,i*.055,.55,.11));[1,1.26,1.498].forEach(m=>bell(C*m,.42,1.4,.07));
+        for(let i=0;i<22;i++)coin(.4+i*.045+Math.random()*.04,.06);for(let i=0;i<6;i++)bell(C*4*(1+Math.random()),1.2+i*.08,.3,.03)}
+      if(tier===4){[[1,0,.22],[1,.24,.12],[1.335,.38,.22],[1.498,.62,.5]].forEach(([m,a,d])=>brass(C/2*m,a,d,.08));brass(C*.75,1.15,1.1,.06);brass(C,1.15,1.1,.06);brass(C/2,1.15,1.1,.07);
+        [0,1,2,3,4,5,6].forEach((n,i)=>bell(C*maj[n],1.15+i*.05,.6,.09));for(let i=0;i<40;i++)coin(.9+i*.04+Math.random()*.05,.06);for(let i=0;i<10;i++)bell(C*4*(1+Math.random()),2.1+i*.07,.4,.03)}
+    }catch(e){}}
+  else if(net<0){winStreak=0;if(mute)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime;
+      const tone=(f1,f2,at,d,v)=>{const o=AC.createOscillator(),g=AC.createGain(),lp=AC.createBiquadFilter();o.type='triangle';o.frequency.setValueAtTime(f1,t+at);o.frequency.exponentialRampToValueAtTime(f2,t+at+d);
+        lp.type='lowpass';lp.frequency.value=900;g.gain.setValueAtTime(v,t+at);g.gain.exponentialRampToValueAtTime(.0005,t+at+d);o.connect(lp);lp.connect(g);g.connect(AC.destination);o.start(t+at);o.stop(t+at+d+.05)};
+      tone(392,330,0,.16,.1);tone(311,233,.13,.3,.09);if(r<=-2)tone(110,70,.05,.4,.16)}catch(e){}}
+  else sfx('chip')}
+function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+// 撲克牌：c={r:2..14,s:0..3}（♣♦♥♠）
+const SUIT='♣♦♥♠',RK={11:'J',12:'Q',13:'K',14:'A'};
+const rName=r=>RK[r]||String(r);
+function card(c,cls=''){if(!c)return `<span class="pc bk ${cls}"></span>`;const red=c.s===1||c.s===2;
+  const mid=c.r===14?`<span class="ace">${SUIT[c.s]}</span>`:c.r>=11?`<span class="fc">${rName(c.r)}</span>`:`<span class="pp">${SUIT[c.s]}</span>`;
+  return `<span class="pc${red?' r':''} ${cls}"><span class="ix">${rName(c.r)}<i>${SUIT[c.s]}</i></span>${mid}</span>`}
+function deck(n=1){const d=[];for(let k=0;k<n;k++)for(let s=0;s<4;s++)for(let r=2;r<=14;r++)d.push({r,s});return shuffle(d)}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// 等待用「實際時間」判斷：分頁被切走時瀏覽器會把計時器拖慢，切回來的瞬間只要時間到了就馬上繼續
+const sleep=ms=>new Promise(r=>{const end=Date.now()+ms;let done=false;
+  const fin=()=>{if(done)return;done=true;clearTimeout(t);clearInterval(iv);document.removeEventListener('visibilitychange',chk);window.removeEventListener('focus',chk);r()};
+  const chk=()=>{if(Date.now()>=end-5)fin()};
+  const t=setTimeout(fin,ms);const iv=setInterval(chk,Math.min(1000,Math.max(100,ms/4)));
+  document.addEventListener('visibilitychange',chk);window.addEventListener('focus',chk)});
+function store(k,v){try{if(v===undefined){return JSON.parse(localStorage.getItem('club.'+k))}localStorage.setItem('club.'+k,JSON.stringify(v));save()}catch(e){return null}}
+function modal(html,onClick){let m=$('gameM');if(!m){m=document.createElement('div');m.className='modal';m.id='gameM';m.innerHTML='<div class="sheet"></div>';document.body.appendChild(m);
+  m.addEventListener('click',e=>{if(e.target===m&&!m.dataset.lock)m.classList.remove('on')})}
+  const s=m.firstChild;s.innerHTML=html;m.classList.add('on');s.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-close'))m.classList.remove('on');onClick&&onClick(b,()=>m.classList.remove('on'))};return m}
+function closeModal(){const m=$('gameM');if(m)m.classList.remove('on')}
+function banner(root,big,small,ms=1100,isBig){let b=root.querySelector('.bigban');if(!b)return;b.classList.toggle('big',!!isBig);b.innerHTML=`<b>${big}</b><span>${small||''}</span>`;b.classList.add('on');clearTimeout(b._t);b._t=setTimeout(()=>b.classList.remove('on'),ms)}
+// 下注列：回傳 {html, bind(el,get,set,max)}
+function betBar(id,val,note){return `<div class="betbar"><button class="pm" data-bb="-">−</button><div class="amt"><span id="${id}">${fmt(val)}</span><small>${note||'下注'}</small></div><button class="pm" data-bb="+">＋</button></div>
+  <div class="row" style="margin-top:10px;justify-content:space-between">${[[10,'#6b7d8a'],[50,'#9a3a2d'],[100,'#2f4c45'],[500,'#5d4a7a'],[1000,'#8a6a2e']].map(([v,c])=>`<button class="chipbtn" style="--c:${c}" data-chip="${v}">${v>=1000?'1K':v}</button>`).join('')}<button class="b3" data-chip="clear" style="min-height:52px">清除</button></div>
+  <div style="margin-top:8px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px"><button class="b3" data-chip="undo">撤銷</button><button class="b3" data-chip="half">½</button><button class="b3" data-chip="dbl">2×</button><button class="b3" data-chip="max">最大</button></div>`}
+// 下注金額的共用操作：加籌碼、撤銷上一步、減半、加倍、最大、清除
+function betChip(o,v,max,min=10){o.bh=o.bh||[];
+  if(v==='undo'){o.bet=o.bh.length?o.bh.pop():min}
+  else{o.bh.push(o.bet);if(v==='clear')o.bet=min;else if(v==='half')o.bet=Math.floor(o.bet/2/10)*10;else if(v==='dbl')o.bet*=2;else if(v==='max')o.bet=Math.floor(max/10)*10;else o.bet+= +v;o.bh=o.bh.slice(-30)}
+  o.bet=Math.max(min,Math.min(o.bet,Math.max(min,Math.floor(max/10)*10)))}
+// 電腦思考時間：base 是這位電腦的平均毫秒，f 是這一步的難度倍數；結果會隨機浮動並限制在 min～max
+let pace=1;try{pace=+localStorage.getItem('club.pace')||1}catch(e){}
+function thinkMs(base,f=1,min=3000,max=20000){if(window.__netFast)return 150;let t=base*(0.6+Math.random()*0.8)*f*pace;if(Math.random()<0.12)t*=1.5;return Math.round(Math.min(max,Math.max(min,t)))}
+// 有 data-t0 的 .tsec 會自動跳秒
+setInterval(()=>{const now=Date.now();document.querySelectorAll('.tsec[data-t0]').forEach(e=>{e.textContent=Math.floor((now-+e.dataset.t0)/1000)});document.querySelectorAll('.tleft[data-t1]').forEach(e=>{e.textContent=Math.max(0,Math.ceil((+e.dataset.t1-now)/1000))})},500);
+const tsec=t0=>`<span class="tsec" data-t0="${t0}">${Math.floor((Date.now()-t0)/1000)}</span>`;
+// 每局結束記一筆：局數、勝負、最大贏
+function played(game,net){const e=S.log[0];if(e&&e.open&&e.g===game){e.open=false;if(/下注|底注/.test(e.m))e.m=net>0?'贏':net<0?'輸':'平手'}
+  const s=S.stats[game]||(S.stats[game]={n:0,w:0,net:0,best:0,worst:0});s.n++;if(net>0)s.w++;s.net+=net;s.best=Math.max(s.best,net);s.worst=Math.min(s.worst,net);
+  S.rounds++;const last=S.hist[S.hist.length-1];if(!last||Date.now()-last.t>10*60000||S.rounds%5===0){S.hist.push({t:Date.now(),c:S.chips,i:S.inv});S.hist=S.hist.slice(-150)}save()}
+const growth=(c,i)=>i>0?(c-i)/i:0;
+// ---- 雲端（排行榜）----
+const CL={db:null,uid:null,ready:false,tm:null,decided:false,acct:'local'};
+(async()=>{await new Promise(r=>setTimeout(r,0));try{if(!window.claude||!window.claude.use)return;const [db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
+  if(!db||!user)return;const uid=await user.id();if(!uid)return;CL.db=db;CL.uid=uid;CL.ready=true;startAcct();if(location.hash==='#rank')route()}catch(e){}})();
+// ---- 帳號進度：錢包、紀錄、各遊戲的存檔都跟著 claude.ai 帳號走 ----
+const DEV=Math.random().toString(36).slice(2,9);
+function localPack(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('club.')&&k!==KEY)o[k]=localStorage.getItem(k)}}catch(e){}return o}
+function adopt(d,quiet){
+  if(!d||!d.S||typeof d.S.chips!=='number')return false;
+  S={chips:START,log:[],net:{},...d.S};norm();
+  try{localStorage.setItem(KEY,JSON.stringify(S));for(const [k,v] of Object.entries(d.store||{}))if(k.startsWith('club.')&&k!==KEY&&typeof v==='string')localStorage.setItem(k,v)}catch(e){}
+  try{pace=+localStorage.getItem('club.pace')||1;mute=localStorage.getItem('club.mute')==='1'}catch(e){}
+  showWallet(true);if(!cur)route();else if(!quiet)toast('已載入帳號裡的進度');return true}
+function startAcct(){
+  const ref=CL.db.doc('data/users/'+CL.uid+'/state');CL.acct='loading';
+  const tm=setTimeout(()=>{if(!CL.decided){CL.decided=true;CL.acct='local'}},10000);
+  ref.onSnapshot(snap=>{
+    if(snap.metadata&&snap.metadata.fromCache&&!CL.decided)return;
+    const d=snap.exists?snap.data():null;
+    if(!CL.decided){CL.decided=true;clearTimeout(tm);
+      // 比的是「打開這台裝置時」本地存檔的時間：剛打開就先玩一局，也不會把帳號裡比較新的進度蓋掉
+      if(d&&(d.t||0)>LOAD_T){adopt(d);CL.acct='synced'}else pushAcct(true);cloudSync(true);return}
+    if(d&&d.dev!==DEV&&(d.t||0)>(S.t||0))adopt(d,true);
+  },()=>{clearTimeout(tm);CL.decided=true;CL.acct='local'});
+}
+function pushAcct(now){if(!CL.ready||!CL.decided)return;clearTimeout(CL.atm);CL.atm=setTimeout(async()=>{
+  try{await CL.db.doc('data/users/'+CL.uid+'/state').set({S,store:localPack(),t:S.t||Date.now(),dev:DEV});CL.acct='synced'}catch(e){CL.acct='readonly'}},now?100:2500)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){pushAcct(true);cloudSync(true)}});
+function cloudSync(now){if(!CL.ready)return;clearTimeout(CL.tm);CL.tm=setTimeout(async()=>{
+  try{const nm=(localStorage.getItem('club.nick')||'').slice(0,10);
+    await CL.db.doc('players/'+CL.uid).set({nm,chips:S.chips,inv:S.inv,gr:growth(S.chips,S.inv),rounds:S.rounds,stats:S.stats,hist:S.hist.slice(-120),log:S.log.slice(0,20),t:Date.now()})}catch(e){CL.err=e&&e.code}},now?200:3000)}
+// 安全網：哪裡出錯就跳出提示，而不是按了沒反應
+let lastErr=0;function oops(msg){if(Date.now()-lastErr<4000)return;lastErr=Date.now();const id=cur&&cur.id;
+  modal(`<h3>這桌出了點狀況</h3><p class="mut" style="font-size:14px">剛剛的動作沒有完成。可以先重新整理這桌；如果一直發生，按「重置這桌」會清掉這桌的牌局存檔（籌碼不受影響）。</p><p style="font-size:12px;color:var(--mut);word-break:break-all">${esc(String(msg).slice(0,160))}</p>
+  <div class="btnrow"><button class="btn b2" id="oopsR">重新整理這桌</button>${id?'<button class="btn b3" id="oopsX">重置這桌</button>':'<button class="btn b3" data-close>關閉</button>'}</div>`,b=>{
+    if(b.id==='oopsR'){closeModal();route()}else if(b.id==='oopsX'){try{localStorage.removeItem('club.'+id)}catch(e){}closeModal();route()}})}
+window.addEventListener('error',e=>{if(!e.message||e.message==='Script error.')return;oops(e.message)});
+window.addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&r.stack&&/games\/|index/.test(r.stack))oops(r.message||r)});
+window.Hub={register:g=>GAMES.push(g),result,bgm:{get on(){return BGM.on},set:bgmSet},played,betChip,thinkMs,tsec,get pace(){return pace},wallet,toast,sfx,buzz,card,deck,shuffle,sleep,store,modal,closeModal,banner,fmt,sgn,betBar,SUIT,rName,
+  get alive(){return cur}};
+
+// ===== 首頁 =====
+function home(){document.body.classList.remove('ingame','wide');updTop(null);
+  $('topIn').querySelector('.backb')?.remove();$('topIn').querySelector('.gname')?.remove();$('logo').style.display='';
+  const v=$('view');
+  const gr=growth(S.chips,S.inv);
+  v.innerHTML=`<div class="hero"><h1>今天坐哪桌？</h1><p>${GAMES.length} 張桌子</p></div>
+    <div class="me-card"><div><span class="mut">我的成長率</span><b class="${gr>0?'pos':gr<0?'neg':''}">${(gr>=0?'+':'')+(gr*100).toFixed(1)}%</b><span class="mut">累計投入 ${fmt(S.inv)} · 打了 ${S.rounds} 局</span></div>
+      <div class="row" style="flex-wrap:nowrap"><button class="b3" data-go="me">我的紀錄</button><button class="btn b4" data-go="rank">排行榜</button></div></div>
+    <div class="grid">${GAMES.map(g=>{const n=S.net[g.id]||0;return `<button class="gc" data-g="${g.id}" style="--f1:${g.felt[0]};--f2:${g.felt[1]}">
+      <div class="art">${g.art}</div>${n?`<span class="net">${sgn(n)}</span>`:''}
+      <div class="tx"><b>${g.name}</b><span class="d">${g.sub}</span></div></button>`}).join('')}
+      <button class="gc rank" data-go="rank" style="--f1:#6b5a3a;--f2:#43361f"><div class="art"><svg viewBox="0 0 120 70" width="120" height="70"><rect x="10" y="34" width="28" height="30" rx="3" fill="#c9a45c" opacity=".7"/><rect x="46" y="16" width="28" height="48" rx="3" fill="#e0b65a"/><rect x="82" y="44" width="28" height="20" rx="3" fill="#c9a45c" opacity=".55"/><text x="60" y="44" text-anchor="middle" font-size="18" font-weight="900" fill="#3a2a12">1</text></svg></div><div class="tx"><b>排行榜</b><span class="d">比成長率，看誰最會贏</span></div></button></div>
+    <div class="hist"><h2>籌碼紀錄</h2><ul>${S.log.length?S.log.slice(0,12).map(l=>{const g=GAMES.find(x=>x.id===l.g);return `<li><span>${g?g.name:'新增籌碼'}${l.m?` · <span class="mut">${esc(l.m)}</span>`:''}</span><span class="v ${l.n>0?'pos':'neg'}">${sgn(l.n)}</span></li>`}).join(''):'<li class="mut">還沒有紀錄</li>'}</ul></div>
+    <p class="mut" style="font-size:13px;margin-top:14px">${CL.acct==='synced'?'籌碼和進度存在你的 claude.ai 帳號，換裝置登入會接著用。':'籌碼和進度目前只存在這台裝置（登入 claude.ai 打開才會存到帳號）。'}</p>
+    <div class="row" style="margin-top:8px;align-items:center"><button class="b3" id="muteBtn">音效：${mute?'關':'開'}</button><button class="b3" id="bgmBtn">背景音樂：${BGM.on?'開':'關'}</button><button class="b3" id="themeBtn">${document.documentElement.dataset.theme==='dark'?'深色':'淺色'}</button>
+      <span class="mut" style="font-size:14px">電腦節奏</span><div class="seg" id="paceSeg">${[[0.7,'緊湊'],[1,'標準'],[1.4,'悠閒']].map(([v,l])=>`<button data-p="${v}" class="${pace===v?'on':''}">${l}</button>`).join('')}</div></div>`;
+  v.querySelectorAll('.gc').forEach(b=>b.onclick=()=>{location.hash=b.dataset.g});
+  v.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.go});
+  $('paceSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;pace=+b.dataset.p;try{localStorage.setItem('club.pace',pace)}catch(e){}home()};
+  $('muteBtn').onclick=()=>{mute=!mute;try{localStorage.setItem('club.mute',mute?'1':'0')}catch(e){}mute?bgmStop():bgmStart();home()};
+  $('bgmBtn').onclick=()=>{bgmSet(!BGM.on);home()};
+  $('themeBtn').onclick=()=>{applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');home()};
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let rankUnsub=null;
+function route(){
+  const id=location.hash.slice(1);if(rankUnsub){rankUnsub();rankUnsub=null}
+  if(id==='rank'||id==='me'){document.body.classList.remove('wide');updTop(null);if(cur){try{cur.unmount&&cur.unmount()}catch(e){}cur=null}closeModal();window.scrollTo(0,0);subHeader(id==='rank'?'排行榜':'我的紀錄');id==='rank'?rankPage():mePage();return}const g=GAMES.find(x=>x.id===id);
+  if(cur){try{cur.unmount&&cur.unmount()}catch(e){}cur=null}
+  closeModal();window.scrollTo(0,0);
+  if(!g){home();return}
+  subHeader(g.name);document.body.classList.add('ingame');document.body.classList.toggle('wide',ONLINE_GAMES.includes(g.id));updTop(g.id);
+  const v=$('view');v.innerHTML='';const root=document.createElement('div');root.className='g-'+g.id;v.appendChild(root);
+  cur=g;g.mount(root);
+}
+function subHeader(name){
+  $('logo').style.display='none';
+  const ti=$('topIn');ti.querySelector('.backb')?.remove();ti.querySelector('.gname')?.remove();
+  ti.insertAdjacentHTML('afterbegin',`<button class="backb" id="backBtn">‹ 大廳</button><div class="gname">${name}</div>`);
+  $('backBtn').onclick=()=>{location.hash='home'};
+}
+const pct=g=>(g>=0?'+':'')+(g*100).toFixed(1)+'%';
+function chartSVG(hist){
+  const pts=(hist||[]).filter(p=>p&&isFinite(p.c));if(pts.length<2)return '<p class="mut" style="font-size:13px">打多幾局就會畫出走勢。</p>';
+  const W=320,Hh=130,L=40,xs=pts.map((p,i)=>L+i/(pts.length-1)*(W-L-8));const vals=pts.map(p=>p.c).concat(pts.map(p=>p.i));let lo=Math.min(...vals),hi=Math.max(...vals);if(hi===lo){hi+=1;lo-=1}const sp=hi-lo;
+  const y=v=>Hh-14-(v-lo)/sp*(Hh-24);const line=k=>pts.map((p,i)=>`${i?'L':'M'}${xs[i].toFixed(1)},${y(p[k]).toFixed(1)}`).join('');
+  const grid=[0,.5,1].map(f=>{const v=lo+sp*f,yy=y(v).toFixed(1);return `<line x1="${L}" x2="${W-4}" y1="${yy}" y2="${yy}" stroke="var(--line)" stroke-dasharray="3 4"/><text x="${L-4}" y="${(+yy+4)}" text-anchor="end" font-size="10" fill="var(--mut)">${v>=1e4?Math.round(v/1000)+'k':Math.round(v)}</text>`}).join('');
+  const last=pts[pts.length-1];
+  return `<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;display:block"><defs><linearGradient id="cg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--grn)" stop-opacity=".28"/><stop offset="1" stop-color="var(--grn)" stop-opacity="0"/></linearGradient></defs>${grid}
+    <path d="${line('c')}L${xs[xs.length-1]},${Hh-14}L${L},${Hh-14}Z" fill="url(#cg)"/><path d="${line('i')}" fill="none" stroke="var(--mut)" stroke-dasharray="5 4" stroke-width="1.5"/><path d="${line('c')}" fill="none" stroke="var(--grn)" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="${xs[xs.length-1]}" cy="${y(last.c)}" r="4.5" fill="var(--grn)" stroke="var(--panel)" stroke-width="2"/></svg>
+    <div class="mut" style="display:flex;justify-content:space-between;font-size:12px"><span>${new Date(pts[0].t).toLocaleDateString()}</span><span>實線：籌碼　虛線：累計投入</span><span>現在 ${fmt(last.c)}</span></div>`}
+function detailHTML(p,mine){
+  const st=p.stats||{};const rows=GAMES.map(g=>{const s=st[g.id];if(!s||!s.n)return '';return `<tr><td>${g.name}</td><td>${s.n}</td><td>${Math.round(s.w/s.n*100)}%</td><td class="${s.net>0?'pos':s.net<0?'neg':''}">${sgn(s.net)}</td><td>${sgn(s.best)}</td></tr>`}).join('');
+  return `<div class="statgrid"><div><span class="mut">成長率</span><b class="${p.gr>0?'pos':p.gr<0?'neg':''}">${pct(p.gr||0)}</b></div><div><span class="mut">目前籌碼</span><b>${fmt(p.chips)}</b></div><div><span class="mut">累計投入</span><b>${fmt(p.inv)}</b></div><div><span class="mut">總局數</span><b>${p.rounds||0}</b></div></div>
+    <h4>籌碼走勢</h4>${chartSVG(p.hist)}
+    <h4>各遊戲</h4>${rows?`<div style="overflow-x:auto"><table class="rk"><thead><tr><th>遊戲</th><th>局數</th><th>勝率</th><th>淨輸贏</th><th>單局最大贏</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="mut">還沒有完成的牌局</p>'}
+    <h4>最近紀錄</h4><ul class="loglist">${(p.log||[]).slice(0,12).map(l=>{const g=GAMES.find(x=>x.id===l.g);return `<li><span>${g?g.name:'新增籌碼'}${l.m?` · <span class="mut">${esc(l.m)}</span>`:''}<br><span class="mut" style="font-size:12px">${new Date(l.t).toLocaleString()}</span></span><span class="${l.n>0?'pos':'neg'}" style="font-weight:700;white-space:nowrap">${sgn(l.n)}</span></li>`}).join('')||'<li class="mut">沒有紀錄</li>'}</ul>`}
+function mePage(){const v=$('view');const me={nm:localStorage.getItem('club.nick')||'我',chips:S.chips,inv:S.inv,gr:growth(S.chips,S.inv),rounds:S.rounds,stats:S.stats,hist:S.hist.concat([{t:Date.now(),c:S.chips,i:S.inv}]),log:S.log};
+  const sync={synced:'進度存在你的 claude.ai 帳號，換手機或電腦登入同一個帳號會接著用。',loading:'正在讀取帳號裡的進度…',readonly:'你目前的權限不能寫入共用資料，進度只存在這台裝置。請頁面擁有者把你的權限調成 Contributor 以上。',local:'沒有用 claude.ai 登入打開，進度只存在這台裝置。'}[CL.acct]||'';
+  v.innerHTML=`<div class="panel" style="margin-bottom:10px;font-size:14px"><b>存檔位置</b>　${sync}</div><div class="panel">${detailHTML(me,true)}</div><p class="mut" style="font-size:13px;margin-top:10px">成長率＝（目前籌碼－累計投入）÷ 累計投入。累計投入是起始的 10,000 加上你按「＋」新增的籌碼，所以靠加籌碼衝不上排行榜。</p>`}
+function rankPage(){
+  const v=$('view');
+  if(!CL.ready){v.innerHTML=`<div class="panel"><h3 style="margin:0 0 6px">排行榜要登入才看得到</h3><p>排行榜存在這個頁面的共用資料裡，要用 claude.ai 帳號登入打開才能讀寫。你的個人紀錄還是可以在「我的紀錄」看。</p><button class="btn b2" onclick="location.hash='me'">看我的紀錄</button></div>`;return}
+  const nk=localStorage.getItem('club.nick')||'';
+  v.innerHTML=`<div class="panel" style="margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center"><span class="mut" style="white-space:nowrap">榜上暱稱</span><input id="rkNick" maxlength="10" value="${esc(nk)}" placeholder="取個暱稱" style="flex:1;min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px"><button class="b3" id="rkSave">儲存</button></div></div>
+    <div id="rkList" class="panel"><p class="mut" style="margin:0">讀取中…</p></div>
+    <p class="mut" style="font-size:13px;margin-top:10px">用成長率排名：（目前籌碼－累計投入）÷ 累計投入。打滿 10 局才上榜。點名字看他的歷史紀錄。</p>`;
+  $('rkSave').onclick=()=>{const n=$('rkNick').value.replace(/[\u0000-\u001f<>&"'`]/g,'').trim().slice(0,10);try{localStorage.setItem('club.nick',n)}catch(e){}cloudSync(true);toast('已更新暱稱')};
+  let got=false;const tm=setTimeout(()=>{if(!got){const el=$('rkList');if(el)el.innerHTML='<p class="mut" style="margin:0">暫時讀不到排行榜，等一下再回來看。</p>'}},10000);
+  rankUnsub=CL.db.collection('players').onSnapshot(snap=>{got=true;clearTimeout(tm);const el=$('rkList');if(!el)return;
+    const all=snap.docs.map(d=>({id:d.id,...d.data()})).filter(p=>typeof p.chips==='number'&&typeof p.inv==='number').map(p=>({...p,gr:growth(p.chips,p.inv)}));
+    const ok=all.filter(p=>(p.rounds||0)>=10).sort((a,b)=>b.gr-a.gr),wait=all.filter(p=>(p.rounds||0)<10).sort((a,b)=>(b.rounds||0)-(a.rounds||0));
+    const row=(p,i)=>`<button class="rkrow ${p.id===CL.uid?'me':''}" data-p="${esc(p.id)}"><span class="no">${i==null?'–':i+1}</span><span class="nm">${esc(p.nm||'無名玩家')}${p.id===CL.uid?' <span class="mut">（你）</span>':''}<br><span class="mut" style="font-size:12px">${p.rounds||0} 局 · 籌碼 ${fmt(p.chips)}</span></span><b class="${p.gr>0?'pos':p.gr<0?'neg':''}">${pct(p.gr)}</b></button>`;
+    el.innerHTML=(ok.length?ok.map((p,i)=>row(p,i)).join(''):'<p class="mut" style="margin:0 0 6px">還沒有人打滿 10 局。</p>')+(wait.length?`<h4 style="margin:12px 0 6px">還沒打滿 10 局</h4>${wait.map(p=>row(p,null)).join('')}`:'');
+    el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=all.find(x=>x.id===b.dataset.p);if(p)modal(`<h3>${esc(p.nm||'無名玩家')}</h3>${detailHTML(p,p.id===CL.uid)}<div class="btnrow"><button class="btn b2 full" data-close>關閉</button></div>`)})
+  },e=>{clearTimeout(tm);const el=$('rkList');if(el)el.innerHTML='<p class="mut" style="margin:0">排行榜讀取失敗，等一下再試。</p>'});
+}
+// 新增籌碼
+$('addPre').innerHTML=[1000,5000,10000,50000].map(n=>`<button class="btn b4" data-n="${n}">+${fmt(n)}</button>`).join('');
+$('addBtn').onclick=()=>{$('addM').classList.add('on');$('addIn').value=''};
+$('addM').addEventListener('click',e=>{const b=e.target.closest('button');if(e.target.id==='addM'||(b&&b.hasAttribute('data-close'))){$('addM').classList.remove('on');return}
+  if(b&&b.dataset.n){wallet.add(+b.dataset.n,'','新增籌碼');sfx('chip');toast(`已加入 ${fmt(+b.dataset.n)}`);if(!cur)home()}});
+$('addIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('addGo').click()}});
+$('addGo').onclick=()=>{const n=Math.floor(+$('addIn').value);if(!(n>0)){toast('請輸入正整數');return}if(n>100000000){toast('一次最多一億');return}
+  wallet.add(n,'','新增籌碼');sfx('chip');toast(`已加入 ${fmt(n)}`);$('addIn').value='';$('addM').classList.remove('on');if(!cur)home()};
+function showHelp(){modal(`<div class="guide"><h3>連線怎麼玩</h3>
+  <p style="margin:0">麻將、大老二、德州撲克、橋牌可以和朋友連線同桌。一個人開房當房主，其他人用房號加入，空位由電腦補。</p>
+  <h4><i>1</i>先把朋友加進來（房主做一次就好）</h4>
+  <ol><li>打開這個頁面的分享選單，把朋友加進分享名單。</li>
+    <li>朋友要用自己的 claude.ai 帳號登入，再從你分享的連結打開。用公開連結或沒登入打開的人沒辦法連線。</li></ol>
+  <table><tr><th>給朋友的權限</th><th>可以做什麼</th></tr><tr><td>Viewer</td><td>可以連線打牌，但不會出現在排行榜</td></tr><tr><td>Contributor 以上</td><td>可以連線打牌，也會上排行榜</td></tr></table>
+  <h4><i>2</i>房主開房</h4>
+  <ol><li>進想玩的遊戲，按「連線對戰」。</li><li>填暱稱，按「開新房間」，會拿到一組四位數房號。</li><li>把房號傳給朋友（LINE 就可以）。</li></ol>
+  <h4><i>3</i>朋友加入</h4>
+  <ol><li>進同一個遊戲，按「連線對戰」，填暱稱。</li><li>輸入房號按「加入」，或直接點「現在開著的桌」裡的那一桌。</li><li>入座後等房主開始。座位滿了的人可以觀戰。</li></ol>
+  <h4><i>4</i>開打</h4>
+  <ul><li>房主選好底台、盲注或倍率後按「開始」，空位由電腦補，兩個人也能打。</li>
+    <li>每個人看到的都是自己坐在下面的視角。輪到你時畫面會倒數，時間到由電腦幫你出，不會讓整桌卡住。</li>
+    <li>每局結算後，自己的輸贏直接進自己右上角的籌碼。按「準備下一局」，大家都按好（或等一下）就發下一局。</li></ul>
+  <table><tr><th>遊戲</th><th>連線重點</th></tr>
+    <tr><td>台灣麻將</td><td>出牌限時 45 秒、吃碰槓胡 20 秒</td></tr>
+    <tr><td>大老二</td><td>出牌限時 40 秒，每張牌的籌碼由房主設定</td></tr>
+    <tr><td>德州撲克</td><td>每人 100 個大盲上桌，每手輸贏直接進出籌碼，限時 30 秒</td></tr>
+    <tr><td>橋牌</td><td>南北一隊、東西一隊；莊家負責打夢家，叫牌 60 秒、出牌 45 秒</td></tr></table>
+  <h4><i>5</i>中途離開、斷線</h4>
+  <ul><li>玩家離開：他的位子改由電腦代打。用同一個暱稱回到同一間房，會回到原本的座位。</li>
+    <li>房主離開：牌局在房主的手機上跑，房主關掉頁面這桌就結束。已經結算的輸贏不會受影響。</li></ul>
+  <h4><i>?</i>常見問題</h4>
+  <ul><li><b>按「連線對戰」顯示沒辦法連線</b>：沒有用 claude.ai 登入打開，或用的是公開連結。請房主把你加進分享名單，再從那個連結打開。</li>
+    <li><b>輸入房號找不到房間</b>：確認四位數沒打錯，而且是在同一個遊戲裡加入；房主的頁面要開著。</li>
+    <li><b>沒出現在排行榜</b>：要打滿 10 局，而且權限要 Contributor 以上。</li></ul>
+  <div class="note">連線是透過房主的手機同步整桌狀態，懂技術的人看得到別人的牌，適合跟朋友打，不建議跟不熟的人賭真的東西。籌碼是虛擬的，存在各自手機的瀏覽器裡。</div>
+  <div class="btnrow"><button class="btn b2 full" data-close>知道了</button></div></div>`)}
+$('helpBtn').onclick=showHelp;
+const ONLINE_GAMES=['mahjong','bigtwo','holdem','bridge'];
+function updTop(id){$('helpTop').style.display=(!id||ONLINE_GAMES.includes(id))?'':'none';
+  $('muteTop').innerHTML=mute?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+  $('muteTop').setAttribute('aria-label',mute?'音效已關，點一下打開':'音效開著，點一下關掉')}
+$('muteTop').onclick=()=>{mute=!mute;try{localStorage.setItem('club.mute',mute?'1':'0')}catch(e){}mute?bgmStop():bgmStart();updTop(cur&&cur.id);toast(mute?'音效關閉':'音效打開');if(!cur&&location.hash!=='#rank'&&location.hash!=='#me')home()};
+$('helpTop').onclick=()=>showHelp();
+// 淺色／深色：記在這台裝置
+function applyTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('club.theme',t)}catch(e){}
+  $('themeTop').innerHTML=t==='dark'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
+  $('themeTop').setAttribute('aria-label',t==='dark'?'現在是深色，點一下換淺色':'現在是淺色，點一下換深色')}
+applyTheme('light');
+$('themeTop').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+// 鍵盤快捷鍵：交給目前這桌處理（打字中或彈窗開著時不處理）
+document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;if(document.querySelector('.modal.on'))return;if(cur&&cur.key){if(cur.key(e))e.preventDefault()}});
+window.addEventListener('hashchange',route);
+window.addEventListener('DOMContentLoaded',()=>{showWallet();route()});
+window.Hub.needChips=(n)=>{if(S.chips>=n)return true;toast('籌碼不夠，右上角可以新增');$('addM').classList.add('on');return false};
+}
+</script>
+<script src="games/t3d.js"></script>
+<script src="games/net.js"></script>
+<script src="games/dragon.js"></script>
+<script src="games/mahjong-core.js"></script>
+<script src="games/mahjong.js"></script>
+<script src="games/baccarat.js"></script>
+<script src="games/blackjack.js"></script>
+<script src="games/holdem.js"></script>
+<script src="games/bigtwo.js"></script>
+<script src="games/bridge.js"></script>
+</body>
+</html>
