@@ -65,6 +65,7 @@ function render(){setTimeout(()=>{if(alive)scrollRoads()},0);
     <div class="row" style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr;gap:8px">
       <button class="btn b3" id="clr" ${busy?'disabled':''}>清除</button><button class="btn b3" id="undo" ${busy||!(st.hist&&st.hist.length)?'disabled':''}>撤銷</button><button class="btn b3" id="re" ${busy||!sum(st.last)?'disabled':''}>重下 ${sum(st.last)?H.fmt(sum(st.last)):''}</button>
       <button class="btn b1" id="go" ${busy||!sum(bt)?'disabled':''}>發牌${sum(bt)?' · '+H.fmt(sum(bt)):''}</button></div>
+    <button class="b3" id="online" style="width:100%;margin-top:8px" ${busy?'disabled':''}>連線對戰（和朋友同桌）</button>
     <div class="roads"><div class="rlab">大路</div><div class="bigrd" id="bigR">${bigRoad()}</div><div class="rlab">珠盤路</div><div class="road" id="beadR">${st.road.slice(-72).map(x=>`<i class="${x}">${{B:'莊',P:'閒',T:'和'}[x]}</i>`).join('')}</div></div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:var(--mut)"><input type="checkbox" id="sqT" ${st.sq!==false?'checked':''} style="width:20px;height:20px"> 自己咪牌（押哪邊就由你翻哪邊的牌）</label>
     ${window.Hub3D?`<div class="row" style="margin-top:8px">${Hub3D.toggleHTML()}</div>`:''}<div class="stat"><span>莊 ${cnts.B}</span><span>閒 ${cnts.P}</span><span>和 ${cnts.T}</span><span>牌靴剩 ${st.shoe.length} 張</span></div>
@@ -116,12 +117,84 @@ async function deal(){
   const big=r.net>0&&(r.w==='T'&&b.T||r.hits.some(x=>(x==='PP'||x==='BP')&&b[x]));
   H.banner(root,{P:'閒贏',B:'莊贏',T:'和局'}[r.w],`${r.Pt} 對 ${r.Bt}　你 ${H.sgn(r.net)}`,1600,big);H.result(r.net,total,{big});
 }
+// ===== 連線版：最多 6 人同桌，大家同時下注、看同一局牌，各自跟莊家結算 =====
+let NET=null;
+const enc=c=>({r:c.r,s:c.s});
+const KEYS=['P','B','T','PP','BP'];
+function netTable(){return H.netTable({game:'baccarat',title:'百家樂',seats:6,seatLabels:['1','2','3','4','5','6'],noBots:true,botNames:[],
+  defaultOpt:{max:5000},root:()=>root,
+  optsHTML:(o,host)=>host?`<p class="mut" style="margin:0 0 6px;font-size:14px">每局下注上限</p><div class="seg">${[1000,5000,20000,100000].map(u=>`<button data-u="${u}" class="${o.max===u?'on':''}">${H.fmt(u)}</button>`).join('')}</div><p class="mut" style="font-size:13px;margin:8px 0 0">空位不補電腦，朋友中途進來，下一局就能下注。</p>`:`<p class="mut" style="margin:0;font-size:14px">每局下注上限 ${H.fmt(o.max)}</p>`,
+  optsBind:(el,N)=>{el.onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;N.opt.max=+b.dataset.u;N.publish()}},
+  start:netHost,render:netRender,back:()=>{st.p=[];st.b=[];st.res=null;render()}})}
+async function netHost(N,t){
+  let shoe=H.deck(8);const dr=()=>{if(shoe.length<14)shoe=H.deck(8);return shoe.pop()};let road=[];
+  while(!N.dead(t)){
+    const max=N.opt.max,A={ph:'bet',p:[],b:[],res:null,bets:{},ann:'下注中，大家一起下'};
+    const pub=()=>{N.gs={ph:A.ph,max,ann:A.ann,p:A.p.map(enc),b:A.b.map(enc),res:A.res,bets:A.bets,road:road.slice(-72)};N.publish()};
+    pub();
+    const ok=o=>{if(!o||typeof o!=='object')return false;let tt=0;for(const [k,x] of Object.entries(o)){if(!KEYS.includes(k)||!Number.isInteger(x)||x<10)return false;tt+=x}return tt<=max};
+    const got=await N.askMany(N.humans(),'bet',{max},25000,ok,()=>({}));if(N.dead(t))return;
+    for(const [k,o] of Object.entries(got))if(sum(o)>0)A.bets[k]=o;
+    if(!Object.keys(A.bets).length){A.ann='這局沒人下注，等一下重新開始下注';pub();if(!await N.sleep(2500,t))return;continue}
+    A.ph='deal';A.ann='發牌';
+    const ph=[dr(),dr()],bh=[dr(),dr()];const seq=[['p',ph[0]],['b',bh[0]],['p',ph[1]],['b',bh[1]]];
+    let p3=null;if(tot(ph)<8&&tot(bh)<8){if(tot(ph)<=5){const c=dr();ph.push(c);p3=pv(c)}
+      const bt=tot(bh);const bd=p3===null?bt<=5:bt<=2||(bt===3&&p3!==8)||(bt===4&&p3>=2&&p3<=7)||(bt===5&&p3>=4&&p3<=7)||(bt===6&&(p3===6||p3===7));if(bd)bh.push(dr())}
+    for(const [side,c] of seq){A[side].push(c);pub();if(!await N.sleep(450,t))return}
+    for(const side of ['p','b'])if((side==='p'?ph:bh).length>2){A.ann=`${side==='p'?'閒':'莊'} ${tot(A[side])} 點，<b>補第三張</b>`;pub();if(!await N.sleep(1100,t))return;A[side].push((side==='p'?ph:bh)[2]);pub();if(!await N.sleep(600,t))return}
+    const Pt=tot(ph),Bt=tot(bh),w=Pt>Bt?'P':Bt>Pt?'B':'T',hits=[w];if(ph[0].r===ph[1].r)hits.push('PP');if(bh[0].r===bh[1].r)hits.push('BP');
+    const pay=N.seats.map(()=>0);
+    for(const [k,b] of Object.entries(A.bets)){let back=0;
+      if(w==='P')back+=(b.P||0)*2;if(w==='B')back+=(b.B||0)*2-Math.floor((b.B||0)*0.05);if(w==='T')back+=(b.T||0)*9+(b.P||0)+(b.B||0);
+      if(hits.includes('PP'))back+=(b.PP||0)*12;if(hits.includes('BP'))back+=(b.BP||0)*12;pay[k]=Math.floor(back)-sum(b)}
+    road.push(w);road=road.slice(-120);A.ph='done';A.res={w,hits,Pt,Bt};A.ann=`${{P:'閒贏',B:'莊贏',T:'和局'}[w]}　${Pt} 對 ${Bt}`;pub();
+    N.res={id:++N.rid,pay};N.st='end';N.publish();
+    await N.waitAcks(N.rid,15000,t);if(N.dead(t))return;N.res=null;N.st='play'}
+}
+function netRender(S,N){
+  if(!alive)return;const g=S.gs;if(!g){root.innerHTML='<div class="panel">準備中…</div>';return}
+  const me=N.seat,pd=S.pd,mine=N.myTurn()&&pd.k==='bet'?pd:null,r=g.res;
+  if(mine&&N.lastAsk!==pd.id){N.lastAsk=pd.id;st.nb={};H.sfx('turn');H.buzz(30)}
+  const my=mine?(st.nb||{}):(g.bets[me]||{});
+  const others=Object.entries(g.bets).filter(([k])=>+k!==me).map(([k,b])=>`<span>${H.esc((S.seats[k]||{}).nm||'')}：${Object.entries(b).map(([x,v])=>`${{P:'閒',B:'莊',T:'和',PP:'閒對',BP:'莊對'}[x]} ${H.fmt(v)}`).join('、')}${r&&S.res?`　<b class="${S.res.pay[k]>0?'pos':S.res.pay[k]<0?'neg':''}">${H.sgn(S.res.pay[k]||0)}</b>`:''}</span>`).join('');
+  const waitTxt=pd&&!mine?(pd.ss?`等其他人下注（${pd.done.length}/${pd.ss.length}）`:''):'';
+  const sideH=(k,cs)=>cs.map((c,i)=>H.card(c,i===2?'third':'')).join('');
+  root.innerHTML=`<div class="felt"><div class="sides">
+    <div class="side p ${r&&r.w==='P'?'win':''}"><h3>閒 <span class="pt">${g.p.length?tot(g.p):'–'}</span></h3><div class="cards">${sideH('p',g.p)}</div></div>
+    <div class="side b ${r&&r.w==='B'?'win':''}"><h3>莊 <span class="pt">${g.b.length?tot(g.b):'–'}</span></h3><div class="cards">${sideH('b',g.b)}</div></div></div>
+    <div class="ann">${g.ann||''}</div>
+    <div class="spots">${SP.map(([k,n,o],i)=>`<button class="spot ${k==='P'?'P':''}${k==='B'?'B':''}${k==='T'?'T':''} ${i>=3?'big':''} ${r&&r.hits.includes(k)?'hit':''}" data-ns="${k}" ${mine?'':'disabled'}><b>${n}</b><small>${o}</small>${my[k]?stack(my[k]):''}</button>`).join('')}</div>
+    <div class="bigban"></div></div>
+    ${mine?`<div class="chips">${[[10,'#6b7d8a'],[50,'#9a3a2d'],[100,'#2f4c45'],[500,'#5d4a7a'],[1000,'#8a6a2e'],[5000,'#3b3b3b']].map(([v,c])=>`<button class="chipbtn ${st.chip===v?'on':''}" style="--c:${c}" data-c="${v}">${v>=1000?v/1000+'K':v}</button>`).join('')}</div>
+      <div class="row" style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px"><button class="btn b3" data-n="clr">清除</button><button class="btn b3" data-n="skip">這局不下</button><button class="btn b1" data-n="bet" ${sum(my)?'':'disabled'}>下注 ${sum(my)?H.fmt(sum(my)):''}</button></div>
+      <p class="mut" style="font-size:14px;margin:8px 0 0">輪到你下注${N.countdown()}　上限 ${H.fmt(g.max)}</p>`
+    :S.st==='end'&&S.res&&me>=0?`<button class="btn b1" data-n="next" style="width:100%;margin-top:10px" ${N.acked===S.res.id?'disabled':''}>${N.acked===S.res.id?'等其他人…':'準備下一局'}</button>`
+    :`<p class="mut" style="font-size:14px;margin:10px 0 0">${me<0?'座位滿了，你在觀戰':waitTxt}</p>`}
+    ${others?`<div class="stat" style="flex-direction:column;gap:4px">${others}</div>`:''}
+    <div class="roads"><div class="rlab">珠盤路</div><div class="road" id="beadR">${(g.road||[]).map(x=>`<i class="${x}">${{B:'莊',P:'閒',T:'和'}[x]}</i>`).join('')}</div></div>
+    <div class="row" style="margin-top:10px"><span class="mut" style="align-self:center;font-size:14px">房號 <b>${H.esc(N.code)}</b></span><button class="b3" data-n="leave" style="margin-left:auto">離開房間</button></div>`;
+  setTimeout(()=>{const e=root.querySelector('#beadR');if(e)e.scrollLeft=e.scrollWidth},0);
+  const R=S.res;
+  if(S.st==='end'&&R&&r&&N.resSeen!==R.id&&me>=0&&g.bets[me]){N.resSeen=R.id;const net=R.pay[me]||0;
+    N.paySeen(R.id,net,'百家樂連線');H.banner(root,{P:'閒贏',B:'莊贏',T:'和局'}[r.w],`${r.Pt} 對 ${r.Bt}　你 ${H.sgn(net)}`,1600);H.result(net,sum(g.bets[me]))}
+}
+function netClick(b){const N=NET,a=b.dataset.n;
+  if(a==='leave'){N.leave();return}
+  if(a==='next'){if(N.S&&N.S.res){N.acked=N.S.res.id;N.ack(N.S.res.id);netRender(N.S,N)}return}
+  if(!N.myTurn())return;const nb=st.nb||(st.nb={});
+  if(a==='clr'){st.nb={};netRender(N.S,N);return}
+  if(a==='skip'){st.nb={};N.act({});netRender(N.S,N);return}
+  if(a==='bet'){if(!H.needChips(sum(nb)))return;N.act({...nb});H.sfx('chip');netRender(N.S,N)}}
 H.register({id:'baccarat',name:'百家樂',sub:'押莊押閒，看路下注',felt:['#5c3038','#3d1f25'],
   art:`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:14px;--cw:32px"><span style="display:flex;gap:3px">${H.card({r:9,s:2})}${H.card({r:13,s:3})}</span><span style="display:flex;gap:3px">${H.card({r:4,s:0})}${H.card({r:3,s:1})}</span></div>`,
-  mount(el){root=el;alive=true;busy=false;const s=H.store('baccarat');st=s&&s.shoe?{...fresh(),...s}:fresh();
+  mount(el){root=el;alive=true;busy=false;NET=netTable();const s=H.store('baccarat');st=s&&s.shoe?{...fresh(),...s}:fresh();
     root.onchange=e=>{if(e.target.id==='sqT'){st.sq=e.target.checked;save()}};
     root.onclick=e=>{const fc=e.target.closest('[data-flip]');if(fc&&flipWait){const side=fc.dataset.flip[0],i=+fc.dataset.flip[1];if(side===st.mine)reveal(side,i);return}
       const b=e.target.closest('button');if(!b)return;
+      if(NET&&NET.on){const N=NET;if(b.dataset.n)netClick(b);else if(b.dataset.c){st.chip=+b.dataset.c;netRender(N.S,N)}
+        else if(b.dataset.ns&&N.myTurn()){const nb=st.nb||(st.nb={}),k=b.dataset.ns;if(sum(nb)+st.chip>N.S.gs.max){H.toast('超過這桌的下注上限');return}
+          if(sum(nb)+st.chip>Math.max(0,H.wallet.get())){H.needChips(sum(nb)+st.chip);return}nb[k]=(nb[k]||0)+st.chip;H.sfx('chip');netRender(N.S,N)}return}
+      if(b.id==='online'){if(!busy)NET.open();return}
       if(b.dataset.c){st.chip=+b.dataset.c;render()}
       else if(b.id==='openAll'){if(flipWait)reveal(st.mine)}
       else if(b.dataset.spot&&!busy){if(st.res){st.res=null;st.p=[];st.b=[]}const k=b.dataset.spot;st.bets[k]=(st.bets[k]||0)+st.chip;(st.hist=st.hist||[]).push([k,st.chip]);
@@ -131,6 +204,6 @@ H.register({id:'baccarat',name:'百家樂',sub:'押莊押閒，看路下注',fel
       else if(b.id==='re'){if(sum(st.last)>Math.max(0,H.wallet.get())){H.needChips(sum(st.last));return}st.bets={...st.last};st.hist=Object.entries(st.last).map(([k,v])=>[k,v]);render()}
       else if(b.id==='go')deal()};
     render()},
-  unmount(){alive=false;settle();st.p=[];st.b=[];st.res=null;busy=false;save()}
+  unmount(){alive=false;if(NET&&NET.on)NET.leave(true);settle();st.p=[];st.b=[];st.res=null;busy=false;save()}
 });
 })();

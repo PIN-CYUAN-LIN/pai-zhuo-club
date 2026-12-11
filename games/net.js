@@ -9,6 +9,7 @@ H.esc=esc;H.clip=clip;H.getRoom=getRoom;
 H.nick=v=>{try{if(v!==undefined){localStorage.setItem('club.nick',clip(v));return clip(v)}return localStorage.getItem('club.nick')||''}catch(e){return v||''}};
 const W4=['東','南','西','北'];
 // cfg: {game, title, seats(4), seatLabels, botNames, defaultOpt, optsHTML(opt,isHost), optsBind(el,N), start(N), render(S,N), back(), fast}
+// noBots: 對莊家的遊戲用。空位不補電腦，中途也能入座（下一局開始算），離開就空出座位。
 H.netTable=function(cfg){
   const N={on:false,isHost:false,seat:-1,S:null,code:'',token:0,opt:{...cfg.defaultOpt}};
   const root=()=>cfg.root();
@@ -53,11 +54,11 @@ H.netTable=function(cfg){
     if(!N.isHost)return;let changed=false;
     for(const p of ch.peers){if(p.sameTab)continue;const pr=p.presence||{};if(pr.app!==cfg.game)continue;
       let seat=N.seats.findIndex(s=>s.peer===p.peer);
-      if(seat<0&&pr.want){let idx=N.st==='lobby'?N.seats.findIndex(s=>s.k==='o'):N.seats.findIndex(s=>s.k==='b'&&s.left&&s.was===clip(pr.nm));
+      if(seat<0&&pr.want){let idx=N.st==='lobby'||cfg.noBots?N.seats.findIndex(s=>s.k==='o'):N.seats.findIndex(s=>s.k==='b'&&s.left&&s.was===clip(pr.nm));
         if(idx>=0){N.seats[idx]={k:'p',peer:p.peer,nm:clip(pr.nm)||'玩家'};seat=idx;changed=true;if(N.st!=='lobby')H.toast(`${clip(pr.nm)} 回到座位`)}}
       if(seat>=0&&pr.act)handleAct(seat,pr.act);}
     for(const p of ch.left){const i=N.seats.findIndex(s=>s.peer===p.peer);if(i<0)continue;const was=N.seats[i].nm;
-      N.seats[i]=N.st==='lobby'?{k:'o'}:{k:'b',nm:was+'（電腦代打）',left:true,was};changed=true;if(N.waiter&&N.waiter.s===i)autoResolve()}
+      N.seats[i]=N.st==='lobby'||cfg.noBots?{k:'o'}:{k:'b',nm:was+'（電腦代打）',left:true,was};changed=true;if(N.waiter&&N.waiter.s===i)autoResolve();multiGive(i)}
     if(changed)N.publish();
   }
   N.isBot=i=>N.seats[i].k==='b';
@@ -77,6 +78,8 @@ H.netTable=function(cfg){
     apply(S)};
   function handleAct(seat,a){
     if(!a||typeof a!=='object')return;if(a.nx!=null){N.acks[seat]=a.nx;return}
+    const m=N.multi;if(m&&a.id===m.id){if(!m.ss.includes(seat)||seat in m.got)return;let ok=false;try{ok=m.validate(a.v,seat)}catch(e){}if(!ok)return;
+      m.got[seat]=a.v;N.pd.done.push(seat);if(m.ss.every(s=>s in m.got))multiEnd();else N.publish();return}
     const w=N.waiter;if(!w||w.s!==seat||a.id!==w.id)return;
     let ok=false;try{ok=w.validate(a.v)}catch(e){}if(!ok)return;finish(a.v)}
   function finish(v){const w=N.waiter;if(!w)return;clearTimeout(w.tm);N.waiter=null;N.pd=null;w.res(v)}
@@ -85,6 +88,12 @@ H.netTable=function(cfg){
   N.ask=(i,kind,p,lim,validate,auto)=>{const id=++N.pid;
     return new Promise(res=>{N.waiter={id,s:i,res,validate,auto,tm:setTimeout(()=>{if(N.waiter&&N.waiter.id===id){autoResolve();N.publish()}},lim)};
       N.pd={id,s:i,k:kind,p,until:Date.now()+lim};N.publish()}).then(v=>{N.publish();return v})};
+  // 同時問好幾位真人（例如大家一起下注）：回傳 {座位: 回答}；時間到或有人離開，沒回答的用 auto(座位) 補
+  function multiEnd(){const m=N.multi;if(!m)return;clearTimeout(m.tm);for(const s of m.ss)if(!(s in m.got))m.got[s]=m.auto(s);N.multi=null;N.pd=null;m.res(m.got)}
+  function multiGive(i){const m=N.multi;if(!m||!m.ss.includes(i)||i in m.got)return;m.got[i]=m.auto(i);N.pd&&N.pd.done.push(i);if(m.ss.every(s=>s in m.got))multiEnd()}
+  N.askMany=(seats,kind,p,lim,validate,auto)=>{const id=++N.pid;
+    return new Promise(res=>{N.multi={id,ss:seats.slice(),got:{},validate,auto,res,tm:setTimeout(()=>{if(N.multi&&N.multi.id===id){multiEnd();N.publish()}},lim)};
+      N.pd={id,ss:seats.slice(),done:[],k:kind,p,until:Date.now()+lim};if(!seats.length)multiEnd();N.publish()}).then(v=>{N.publish();return v})};
   N.waitAcks=async(id,ms,t)=>{const t0=Date.now();while(Date.now()-t0<ms){if(N.humans().every(i=>N.acks[i]===id))return true;await H.sleep(400);if(N.dead(t))return false}return true};
   N.sleep=async(ms,t)=>{await H.sleep(window.__netFast?Math.min(ms,150):ms);return !N.dead(t)};
   // ---------- 玩家 ----------
@@ -106,7 +115,7 @@ H.netTable=function(cfg){
     if(N.isHost)handleAct(0,{id:pd.id,v});else N.R.presence({act:{id:pd.id,v,z:Date.now()}}).catch(()=>{})};
   N.ack=id=>{if(N.isHost)handleAct(0,{nx:id});else N.R.presence({act:{nx:id,z:Date.now()}}).catch(()=>{})};
   // 這個問題是不是在等我回答
-  N.myTurn=()=>{const pd=N.S&&N.S.pd;return !!(pd&&pd.s===N.seat&&!(N.answered&&N.answered.has(pd.id)))};
+  N.myTurn=()=>{const pd=N.S&&N.S.pd;if(!pd||N.seat<0||(N.answered&&N.answered.has(pd.id)))return false;return pd.ss?pd.ss.includes(N.seat)&&!pd.done.includes(N.seat):pd.s===N.seat};
   N.paySeen=(id,amt,note)=>{const key='club.net.'+cfg.game+'.'+N.code+'.'+id;let done=false;try{done=!!sessionStorage.getItem(key);sessionStorage.setItem(key,'1')}catch(e){}
     if(!done&&amt&&N.seat>=0)H.wallet.add(amt,cfg.game,note||`連線 ${N.code}`);if(!done&&N.seat>=0)H.played&&H.played(cfg.game,amt||0)};
   function apply(S){if(!N.on)return;N.S=S;readyBadge(S);N.seat=N.isHost?0:S.seats.findIndex(s=>s.peer&&s.peer===N.me);
@@ -115,9 +124,9 @@ H.netTable=function(cfg){
     const r=root(),m=N.seat,L=cfg.seatLabels||W4;
     r.innerHTML=`<div class="panel"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3 style="font:900 22px 'Noto Serif TC',serif;margin:0">房號 <span style="letter-spacing:.08em">${esc(N.code)}</span></h3><button class="b3" data-ncp style="min-height:34px;padding:0 12px;font-size:13px">複製房號</button></div>
       <div style="display:grid;gap:6px;margin:12px 0">${S.seats.map((s,i)=>`<div style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:var(--bg);border:1px solid var(--line)"><span style="display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 4px;border-radius:7px;background:#2f4c45;color:#dfe7df;font-weight:900;font-size:13px">${esc(L[i])}</span>
-        <b>${s.k==='o'?'<span class="mut" style="font-weight:400">等人加入（開始時由電腦補）</span>':esc(s.nm)}</b>${s.k==='h'?'<span class="mut" style="font-size:12px">房主</span>':''}${i===m?'<span style="color:var(--red);font-size:12px;font-weight:700">你</span>':''}</div>`).join('')}</div>
+        <b>${s.k==='o'?`<span class="mut" style="font-weight:400">${cfg.noBots?'空位':'等人加入（開始時由電腦補）'}</span>`:esc(s.nm)}</b>${s.k==='h'?'<span class="mut" style="font-size:12px">房主</span>':''}${i===m?'<span style="color:var(--red);font-size:12px;font-weight:700">你</span>':''}</div>`).join('')}</div>
       <div id="ntOpt">${cfg.optsHTML(S.opt,N.isHost)}</div>
-      ${N.isHost?`<button class="btn b1" data-ns style="width:100%;margin-top:12px">開始（${N.humans().length} 人＋電腦）</button>`:`<p style="margin:8px 0">${m>=0?'已入座，等房主開始…':'座位滿了，開始後你可以觀戰。'}</p>`}
+      ${N.isHost?`<button class="btn b1" data-ns style="width:100%;margin-top:12px">開始（${N.humans().length} 人${cfg.noBots?'':'＋電腦'}）</button>`:`<p style="margin:8px 0">${m>=0?'已入座，等房主開始…':'座位滿了，開始後你可以觀戰。'}</p>`}
       <button class="b3" data-nl style="margin-top:10px">離開房間</button></div>`;
     r.querySelector('[data-nl]').onclick=()=>N.leave();
     r.querySelector('[data-ncp]').onclick=()=>{const t=N.code;const ok=()=>H.toast('已複製房號 '+t+'，貼給朋友');
@@ -125,10 +134,10 @@ H.netTable=function(cfg){
     if(N.isHost){cfg.optsBind&&cfg.optsBind(r.querySelector('#ntOpt'),N);
       r.querySelector('[data-ns]').onclick=()=>N.start()}
   }
-  N.start=()=>{for(let i=0;i<N.seats.length;i++)if(N.seats[i].k==='o')N.seats[i]={k:'b',nm:cfg.botNames[i]};
+  N.start=()=>{if(!cfg.noBots)for(let i=0;i<N.seats.length;i++)if(N.seats[i].k==='o')N.seats[i]={k:'b',nm:cfg.botNames[i]};
     N.st='play';N.res=null;N.gs=null;N.token++;N.publish();Promise.resolve(cfg.start(N,N.token)).catch(e=>console.error(e))};
-  N.toLobby=()=>{N.token++;N.seats=N.seats.map(s=>s.k==='b'?{k:'o'}:s);N.st='lobby';N.gs=null;N.res=null;N.pd=null;if(N.waiter){clearTimeout(N.waiter.tm);N.waiter=null}N.publish()};
-  function cleanup(){N.token++;if(N.waiter){clearTimeout(N.waiter.tm);N.waiter=null}try{N.R&&N.R.leave()}catch(e){}try{N.unsub&&N.unsub()}catch(e){}
+  N.toLobby=()=>{N.token++;N.seats=N.seats.map(s=>s.k==='b'?{k:'o'}:s);N.st='lobby';N.gs=null;N.res=null;N.pd=null;if(N.waiter){clearTimeout(N.waiter.tm);N.waiter=null}if(N.multi){clearTimeout(N.multi.tm);N.multi=null}N.publish()};
+  function cleanup(){N.token++;if(N.waiter){clearTimeout(N.waiter.tm);N.waiter=null}if(N.multi){clearTimeout(N.multi.tm);N.multi=null}try{N.R&&N.R.leave()}catch(e){}try{N.unsub&&N.unsub()}catch(e){}
     readyBadge(null);try{N.room&&N.room.presence({tbl:null})}catch(e){}Object.assign(N,{R:null,isHost:false,S:null,seat:-1,code:'',lastS:null,answered:null})}
   N.leave=(silent)=>{cleanup();if(N.lobbySub){N.lobbySub();N.lobbySub=null}N.on=false;H.closeModal();if(!silent)cfg.back()};
   return N;

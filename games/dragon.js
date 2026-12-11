@@ -44,7 +44,7 @@ function render(anim){
   const W=H.wallet.get(),p=st.posts.length===2?st.posts.slice().sort((a,b)=>val(a)-val(b)):st.posts,c=st.phase==='bet'?counts():null;
   st.bet=Math.max(10,Math.min(st.bet,Math.max(10,W)));st.bet=Math.round(st.bet/10)*10;
   let gate='',odds='',acts='';
-  if(st.phase==='idle'){gate=st.msg||`每局底注 ${ANTE}，看完兩根門柱再決定射不射`;acts=`<button class="btn b1" id="deal" style="width:100%;margin-top:12px">發牌（底注 ${ANTE}）</button>`}
+  if(st.phase==='idle'){gate=st.msg||`每局底注 ${ANTE}，看完兩根門柱再決定射不射`;acts=`<button class="btn b1" id="deal" style="width:100%;margin-top:12px">發牌（底注 ${ANTE}）</button><button class="b3" id="online" style="width:100%;margin-top:8px">連線對戰（和朋友同桌）</button>`}
   else if(st.phase==='bet'){
     if(c.pair){gate=`兩柱都是 <b>${rn(c.lo)}</b>，猜第三張比較大還是比較小`;odds=`<span>大 <b>${pct(c.ab,c.n)}</b></span><span>小 <b>${pct(c.be,c.n)}</b></span><span>三條 <b>${pct(c.sm,c.n)}</b></span>`;
       acts=`<div class="acts p3"><button class="btn b3" id="pass">不射</button><button class="btn b1" data-g="lo">猜小</button><button class="btn b1" data-g="hi">猜大</button></div>`}
@@ -103,11 +103,75 @@ function flip(){const p=st.pend;if(!p)return;st.pend=null;const {d,msg,t}=p;st.t
   const big=d>0&&(p.narrow||SES.streak>=3);H.banner(root,msg.split('！')[0],H.sgn(d)+(SES.streak>=3?`　連贏 ${SES.streak}`:''),1300,big);
   H.result(d,st._lastBet||st.bet,{big});if(d<0){H.buzz(m3(d)?[80,40,80,40,120]:[60,40,60]);const tb=root.querySelector('#tb');tb.classList.add('shake');if(m3(d))tb.classList.add('hurt')}
 }
+// ===== 連線版：最多 6 人同桌。房主翻兩根門柱給全桌看，每人各自決定射不射、押多少，再一起開第三張 =====
+let NET=null;
+const enc=c=>c?{r:c.r,s:c.s}:null;
+function netTable(){return H.netTable({game:'dragon',title:'射龍門',seats:6,seatLabels:['1','2','3','4','5','6'],noBots:true,botNames:[],
+  defaultOpt:{max:5000},root:()=>root,
+  optsHTML:(o,host)=>host?`<p class="mut" style="margin:0 0 6px;font-size:14px">每局下注上限（底注 ${ANTE} 另計）</p><div class="seg">${[1000,5000,20000,100000].map(u=>`<button data-u="${u}" class="${o.max===u?'on':''}">${H.fmt(u)}</button>`).join('')}</div><p class="mut" style="font-size:13px;margin:8px 0 0">每局上桌的人都付底注 ${ANTE}。空位不補電腦，朋友中途進來，下一局就能上桌。</p>`:`<p class="mut" style="margin:0;font-size:14px">每局下注上限 ${H.fmt(o.max)}，底注 ${ANTE}</p>`,
+  optsBind:(el,N)=>{el.onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;N.opt.max=+b.dataset.u;N.publish()}},
+  start:netHost,render:netRender,back:()=>{st.phase='idle';st.posts=[];st.third=null;st.msg='';render()}})}
+async function netHost(N,t){
+  let deck=H.deck();const dr=()=>{if(deck.length<3)deck=H.deck();return deck.pop()};
+  while(!N.dead(t)){
+    const seats=N.humans();if(!seats.length){if(!await N.sleep(1500,t))return;continue}
+    const max=N.opt.max,posts=[dr(),dr()].sort((a,b)=>val(a)-val(b)),lo=val(posts[0]),hi=val(posts[1]),pair=lo===hi;
+    const A={ph:'bet',posts,third:null,ch:{},ann:pair?`兩柱都是 <b>${rn(lo)}</b>，猜第三張大還是小`:hi-lo>1?`門寬 <b>${hi-lo-1}</b>（${rn(lo)} ～ ${rn(hi)}）`:`<b>${rn(lo)} ${rn(hi)}</b> 相連，門是關的`};
+    const pub=()=>{N.gs={ph:A.ph,max,pair,ann:A.ann,posts:A.posts.map(enc),third:enc(A.third),ch:A.ch};N.publish()};
+    H.sfx('card');pub();
+    const ok=o=>!!o&&(o.a==='pass'||(Number.isInteger(o.bet)&&o.bet>=10&&o.bet<=max&&(pair?o.a==='hi'||o.a==='lo':o.a==='shoot')));
+    const got=await N.askMany(seats,'shoot',{pair,max},30000,ok,()=>({a:'pass'}));if(N.dead(t))return;
+    for(const [k,o] of Object.entries(got))A.ch[k]={a:o.a,bet:o.a==='pass'?0:o.bet};
+    const shooters=Object.values(A.ch).some(o=>o.a!=='pass');
+    if(shooters){A.ph='flip';A.ann='第三張……';pub();if(!await N.sleep(1400,t))return;A.third=dr()}
+    const r=A.third?val(A.third):0,pay=N.seats.map(()=>0);
+    for(const [k,o] of Object.entries(A.ch)){let m=0,msg='不射';
+      if(o.a!=='pass'){if(pair){if(r===lo){m=-3;msg='三條！'}else if((o.a==='hi')===(r>lo)){m=1;msg='猜中'}else{m=-1;msg='猜錯'}}
+        else{if(r>lo&&r<hi){m=1;msg='進門！'}else if(r===lo||r===hi){m=-2;msg='撞柱！'}else{m=-1;msg='門外'}}}
+      o.d=m*o.bet;o.msg=msg;pay[k]=o.d-ANTE}
+    A.ph='done';A.ann=A.third?`第三張是 <b>${rn(r)}</b>`:'大家都不射';pub();
+    N.res={id:++N.rid,pay};N.st='end';N.publish();
+    await N.waitAcks(N.rid,15000,t);if(N.dead(t))return;N.res=null;N.st='play'}
+}
+function netRender(S,N){
+  if(!alive)return;const g=S.gs;if(!g){root.innerHTML='<div class="panel">準備中…</div>';return}
+  const me=N.seat,pd=S.pd,mine=N.myTurn()&&pd.k==='shoot'?pd:null,W=H.wallet.get();
+  if(mine&&N.lastAsk!==pd.id){N.lastAsk=pd.id;H.sfx('turn');H.buzz(30)}
+  st.bet=Math.max(10,Math.min(st.bet,g.max));st.bet=Math.round(st.bet/10)*10;
+  const p=g.posts,closed=!g.pair&&val(p[1])-val(p[0])<=1;
+  let acts='';
+  if(mine)acts=`${H.betBar('dBet',st.bet,`下注（上限 ${H.fmt(g.max)}）`)}${g.pair?`<div class="acts p3"><button class="btn b3" data-n="pass">不射</button><button class="btn b1" data-n="lo">猜小</button><button class="btn b1" data-n="hi">猜大</button></div>`
+    :closed?`<div class="acts"><button class="b3" data-n="shoot" style="font-size:14px">硬射（必輸）</button><button class="btn b2" data-n="pass">不射</button></div>`:`<div class="acts"><button class="btn b3" data-n="pass">不射</button><button class="btn b1" data-n="shoot">射！</button></div>`}
+    <p class="mut" style="font-size:14px;margin:8px 0 0">輪到你決定${N.countdown()}</p>`;
+  else if(S.st==='end'&&S.res&&me>=0)acts=`<button class="btn b1" data-n="next" style="width:100%;margin-top:12px" ${N.acked===S.res.id?'disabled':''}>${N.acked===S.res.id?'等其他人…':'準備下一局'}</button>`;
+  else acts=`<p class="mut" style="font-size:14px;margin:0">${me<0?'座位滿了，你在觀戰':pd&&pd.ss?`等其他人決定（${pd.done.length}/${pd.ss.length}）`:''}</p>`;
+  const AN={pass:'不射',shoot:'射',hi:'猜大',lo:'猜小'};
+  const rows=Object.entries(g.ch).map(([k,o])=>`<li><span>${+k===me?'你':H.esc((S.seats[k]||{}).nm||'')}　${AN[o.a]}${o.bet?' '+H.fmt(o.bet):''}${o.msg&&o.a!=='pass'?'　'+o.msg:''}</span>${S.res&&S.st==='end'?`<span class="${S.res.pay[k]>0?'pos':S.res.pay[k]<0?'neg':''}" style="font-weight:700">${H.sgn(S.res.pay[k]||0)}</span>`:''}</li>`).join('');
+  root.innerHTML=`<div class="felt" id="tb"><span class="dk">底注 ${ANTE}</span>
+    <div class="row3"><div>${H.card(p[0])}</div><div class="mid">${g.third?H.card(g.third,'flip3d'):g.ph==='flip'?`<span class="pulse" style="display:inline-block">${H.card(null)}</span>`:'<div class="slot"></div>'}</div><div>${H.card(p[1])}</div></div>
+    <div class="gate">${g.ann||''}</div><div class="bigban"></div></div>
+    <div class="panel" style="margin-top:12px">${acts}</div>
+    ${rows?`<div class="log"><ul>${rows}</ul></div>`:''}
+    <div class="row" style="margin-top:10px"><span class="mut" style="align-self:center;font-size:14px">房號 <b>${H.esc(N.code)}</b></span><button class="b3" data-n="leave" style="margin-left:auto">離開房間</button></div>`;
+  const R=S.res;
+  if(S.st==='end'&&R&&N.resSeen!==R.id&&me>=0&&g.ch[me]){N.resSeen=R.id;const net=R.pay[me]||0,o=g.ch[me];
+    N.paySeen(R.id,net,'射龍門連線');if(o.a!=='pass'){H.banner(root,(o.msg||'').replace(/！$/,''),H.sgn(net),1300);H.result(net,o.bet||ANTE);if(net<0)H.buzz([60,40,60])}}
+}
+function netClick(b){const N=NET,a=b.dataset.n;
+  if(a==='leave'){N.leave();return}
+  if(a==='next'){if(N.S&&N.S.res){N.acked=N.S.res.id;N.ack(N.S.res.id);netRender(N.S,N)}return}
+  if(!N.myTurn())return;
+  if(a==='pass'){if(!H.needChips(ANTE))return;N.act({a:'pass'})}
+  else{const worst=(N.S.gs.pair?3:2)*st.bet+ANTE;if(!H.needChips(Math.min(worst,st.bet+ANTE)))return;N.act({a,bet:st.bet});H.sfx('chip')}
+  netRender(N.S,N)}
 H.register({id:'dragon',name:'射龍門',sub:'兩根門柱，射中間',felt:['#7a2f27','#4f1d19'],
   art:`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:22px;--cw:34px">${H.card({r:3,s:3})}${H.card({r:12,s:2})}</div><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(8deg);--cw:30px">${H.card(null)}</div>`,
-  mount(el){root=el;alive=true;SES.n=0;SES.net=0;SES.streak=0;
+  mount(el){root=el;alive=true;NET=netTable();SES.n=0;SES.net=0;SES.streak=0;
     st=H.store('dragon')||fresh();if(!st.deck||!st.deck.length)st.deck=H.deck();if(st.phase==='result')st.phase='idle';if(st.phase==='flip'&&!st.pend)st.phase='idle';
-    root.onclick=e=>{if(e.target.closest('#flipC')){flip();return}const b=e.target.closest('button');if(!b)return;if(b.id==='flipB'){flip();return}
+    root.onclick=e=>{const b0=e.target.closest('button');
+      if(NET&&NET.on){if(!b0)return;if(b0.dataset.n)netClick(b0);else if(b0.dataset.bb||b0.dataset.chip){if(b0.dataset.bb)st.bet+=b0.dataset.bb==='+'?10:-10;else H.betChip(st,b0.dataset.chip,H.wallet.get());H.sfx('chip');if(NET.S&&NET.S.st!=='lobby')netRender(NET.S,NET)}return}
+      if(b0&&b0.id==='online'){if(st.phase==='idle')NET.open();return}
+      if(e.target.closest('#flipC')){flip();return}const b=b0;if(!b)return;if(b.id==='flipB'){flip();return}
       if(b.id==='deal')deal();else if(b.id==='pass')pass();else if(b.id==='shoot')shoot();else if(b.dataset.g)shoot(b.dataset.g);
       else if(b.id==='t3t'){Hub3D.setEnabled(!T3());if(T3())start3();render();return}
       else if(b.id==='next'){st.res3=null;st.phase='idle';st.posts=[];st.third=null;st.msg='';save();render()}
@@ -115,7 +179,7 @@ H.register({id:'dragon',name:'射龍門',sub:'兩根門柱，射中間',felt:['#
       else if(b.dataset.chip){H.betChip(st,b.dataset.chip,H.wallet.get());H.sfx('chip');render()}};
     root.onchange=e=>{if(e.target.id==='oddsT'){st.odds=e.target.checked;save();render()}};
     render();start3()},
-  unmount(){if(st.pend)flip();alive=false;save()},
+  unmount(){if(NET&&NET.on)NET.leave(true);if(st.pend)flip();alive=false;save()},
   key(e){const k=e.key.toLowerCase(),q=s=>root.querySelector(s);const click=s=>{const b=q(s);if(b&&!b.disabled){b.click();return true}};
     if(k===' '||k==='enter')return click('#deal')||click('#flipB')||click('#next')||(st.phase==='bet'&&click('#shoot.btn.b1'));
     if(k==='p'||k==='escape')return click('#pass');if(k==='arrowup')return click('[data-bb="+"]');if(k==='arrowdown')return click('[data-bb="-"]')}
