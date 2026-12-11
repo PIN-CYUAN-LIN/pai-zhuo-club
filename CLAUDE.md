@@ -12,7 +12,7 @@
 
 ## 執行
 
-網站放在 GitHub Pages：https://pin-cyuan-lin.github.io/pai-zhuo-club/ ，推到 main 就會更新。本機測試要用 http 伺服器打開（例如 `python3 -m http.server`），直接開檔案時 Firebase 模組載不進來，只剩單人。
+網站放在 GitHub Pages：https://cardroom.live （網域在 Name.com，學生方案免費一年；根目錄的 CNAME 檔就是網域設定），推到 main 就會更新。本機測試要用 http 伺服器打開（例如 `python3 -m http.server`），直接開檔案時 Firebase 模組載不進來，只剩單人。
 
 連線對戰、排行榜、雲端存檔原本靠 claude.ai artifact 的 `window.claude`（room、db、user）。現在由 `games/claude-shim.js` 用 Firebase（專案 `pai-zhuo-club`：匿名登入＋Realtime Database，asia-southeast1）模擬同一套介面，遊戲程式不用知道後端換了。設定碼在 `index.html` 的 `window.FIREBASE_CONFIG`，設成 null 就只剩單人。
 
