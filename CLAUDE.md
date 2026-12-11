@@ -12,7 +12,15 @@
 
 ## 執行
 
-直接用瀏覽器打開 `index.html` 就能玩單人。連線對戰、排行榜、帳號存檔要靠 claude.ai artifact 提供的 `window.claude`（room、db、user），在本機打開時這些功能會停用，這是正常的。
+網站放在 GitHub Pages：https://pin-cyuan-lin.github.io/pai-zhuo-club/ ，推到 main 就會更新。本機測試要用 http 伺服器打開（例如 `python3 -m http.server`），直接開檔案時 Firebase 模組載不進來，只剩單人。
+
+連線對戰、排行榜、雲端存檔原本靠 claude.ai artifact 的 `window.claude`（room、db、user）。現在由 `games/claude-shim.js` 用 Firebase（專案 `pai-zhuo-club`：匿名登入＋Realtime Database，asia-southeast1）模擬同一套介面，遊戲程式不用知道後端換了。設定碼在 `index.html` 的 `window.FIREBASE_CONFIG`，設成 null 就只剩單人。
+
+- 房間：`rooms/<房名>/<uid>_<分頁>` = `{p: presence 的 JSON 字串}`，斷線自動移除。大廳房名是 `lobby`，`room.join(x)` 開的是 `lobby~x`。
+- 資料：`db.doc(path)` 對應 `store/<path>` = `{d: JSON 字串}`；排行榜讀 `store/players`。
+- 內容一律存成 JSON 字串，因為 Realtime Database 會吃掉空陣列、不收 undefined。
+- 安全規則在 `database.rules.json`，改了要貼到 Firebase 主控台的 Realtime Database →「規則」發布。
+- 匿名帳號綁瀏覽器，換裝置就是新玩家。籌碼在前端算，排行榜擋不住改程式灌分；要防作弊得把結算搬到伺服器端。
 
 ## 規則
 

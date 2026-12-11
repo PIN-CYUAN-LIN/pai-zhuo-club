@@ -16,7 +16,7 @@ H.netTable=function(cfg){
   N.open=async()=>{
     N.on=true;N.phase='entry';root().innerHTML='<div class="panel"><p class="mut" style="margin:0">連線中…</p></div>';
     const room=await getRoom();if(!N.on)return;
-    if(!room){root().innerHTML=`<div class="panel"><h3 style="font:900 22px 'Noto Serif TC',serif;margin:0 0 6px">這裡沒辦法連線</h3><p>連線要在 claude.ai 登入後打開這個頁面，朋友也要先被加進分享名單。用公開連結打開的人沒辦法連線。</p><button class="btn b2" data-nb>回到單人</button></div>`;
+    if(!room){root().innerHTML=`<div class="panel"><h3 style="font:900 22px 'Noto Serif TC',serif;margin:0 0 6px">這裡沒辦法連線</h3><p>現在連不上連線伺服器。確認網路正常後重新整理，或先玩單人。</p><button class="btn b2" data-nb>回到單人</button></div>`;
       root().querySelector('[data-nb]').onclick=()=>N.leave();return}
     N.room=room;if(N.lobbySub)N.lobbySub();N.lobbySub=room.onPeers(()=>{if(N.on&&N.phase==='entry')tablesOnly()});entry();
   };
@@ -34,7 +34,7 @@ H.netTable=function(cfg){
       <div style="display:flex;gap:8px;margin-top:10px"><input id="ntCode" inputmode="numeric" maxlength="4" value="${esc(vC)}" placeholder="四位數房號" style="flex:1;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px"><button class="btn b2" data-nj>加入</button></div>
       <div id="ntTables">${tablesHTML(tables)}</div>
       <button class="b3" data-nb style="margin-top:12px">回到單人</button>
-      <p class="mut" style="font-size:12px;margin:10px 0 0">朋友要先被你從這個頁面的分享選單加進來，用 claude.ai 帳號登入打開才能連線。</p></div>`;
+      <p class="mut" style="font-size:12px;margin:10px 0 0">把網址和房號傳給朋友，打開網址輸入房號就能進來，不用註冊。</p></div>`;
     const nk=()=>H.nick(r.querySelector('#ntNick').value.trim());
     r.querySelector('[data-nh]').onclick=()=>{const n=nk();if(!n){H.toast('先填暱稱');return}host(n)};
     r.querySelector('[data-nj]').onclick=()=>{const n=nk(),c=r.querySelector('#ntCode').value.trim();if(!n){H.toast('先填暱稱');return}if(!/^\d{4}$/.test(c)){H.toast('房號是四位數字');return}join(n,c)};

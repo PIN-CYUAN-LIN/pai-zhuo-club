@@ -1,0 +1,98 @@
+// 用 Firebase 模擬 claude.ai artifact 的 window.claude（room、db、user），
+// 讓遊戲在 GitHub Pages 上也能連線、存帳號、看排行榜。介面跟原本一樣，遊戲程式不用改。
+(function(){
+  const FIREBASE_CONFIG = window.FIREBASE_CONFIG || null; // 在 index.html 設定
+  if(!FIREBASE_CONFIG || window.claude) return;
+  const V = '10.12.2', CDN = `https://www.gstatic.com/firebasejs/${V}/`;
+  let boot = null;
+  function init(){
+    if(boot) return boot;
+    boot = (async()=>{
+      const [app, auth, rtdb] = await Promise.all([
+        import(CDN+'firebase-app.js'), import(CDN+'firebase-auth.js'), import(CDN+'firebase-database.js')]);
+      const fa = app.initializeApp(FIREBASE_CONFIG);
+      const au = auth.getAuth(fa);
+      const user = au.currentUser || await new Promise((res, rej)=>{
+        const off = auth.onAuthStateChanged(au, u=>{ if(u){ off(); res(u) } });
+        auth.signInAnonymously(au).catch(e=>{ off(); rej(e) });
+      });
+      return { db: rtdb.getDatabase(fa), F: rtdb, uid: user.uid };
+    })();
+    boot.catch(()=>{ boot = null });
+    return boot;
+  }
+  // Realtime Database 會吃掉空陣列、把 undefined 當錯誤，所以內容一律存成 JSON 字串
+  const enc = v => JSON.stringify(v === undefined ? null : v);
+  const dec = s => { try { return JSON.parse(s) } catch(e){ return null } };
+  const keyOf = path => String(path).split('/').filter(Boolean).map(s=>s.replace(/[.#$\[\]]/g,'_')).join('/');
+  const TAB = Math.random().toString(36).slice(2, 8);
+
+  // ---------- room ----------
+  function makeRoom(env, name){
+    const { db, F, uid } = env;
+    const me = uid + '_' + TAB;
+    const base = 'rooms/' + keyOf(name).replace(/\//g, '_');
+    const myRef = F.ref(db, base + '/' + me);
+    let mine = {}, peers = new Map(), subs = new Set(), left = false;
+    const cache = new Map(); // 同一個字串只解析一次，讓 presence.S 的身分比較照常運作
+    const list = () => [...peers.entries()].map(([peer, s]) => {
+      let c = cache.get(peer);
+      if(!c || c.s !== s){ c = { s, p: dec(s) }; cache.set(peer, c) }
+      return { peer, sameTab: peer === me, presence: c.p || {} };
+    });
+    function emit(gone){ const ch = { peers: list(), left: gone || [] }; subs.forEach(cb => { try{ cb(ch) }catch(e){ console.error(e) } }) }
+    F.onDisconnect(myRef).remove();
+    F.set(myRef, { p: enc(mine), t: F.serverTimestamp() });
+    const listRef = F.ref(db, base);
+    const offA = F.onChildAdded(listRef, s => { const v = s.val(); if(!v) return; peers.set(s.key, v.p); emit() });
+    const offC = F.onChildChanged(listRef, s => { const v = s.val(); if(!v) return; peers.set(s.key, v.p); emit() });
+    const offR = F.onChildRemoved(listRef, s => {
+      const old = list().find(p => p.peer === s.key); peers.delete(s.key); cache.delete(s.key); emit(old ? [old] : []) });
+    return {
+      peers: list,
+      onPeers(cb){ subs.add(cb); setTimeout(() => subs.has(cb) && cb({ peers: list(), left: [] }), 0); return () => subs.delete(cb) },
+      async presence(o){
+        if(left) return;
+        for(const [k, v] of Object.entries(o || {})){ if(v === null || v === undefined) delete mine[k]; else mine[k] = v }
+        const s = enc(mine); peers.set(me, s); emit();
+        await F.set(myRef, { p: s, t: F.serverTimestamp() });
+      },
+      async join(n){ return makeRoom(env, name + '~' + n) },
+      async leave(){ left = true; offA(); offC(); offR(); subs.clear(); await F.remove(myRef).catch(()=>{}) }
+    };
+  }
+
+  // ---------- db（Firestore 風格的 doc / collection 介面）----------
+  function makeDb(env){
+    const { db, F } = env;
+    const snapOf = (id, v) => { const d = v && dec(v.d); return { id, exists: d != null, data: () => d, metadata: { fromCache: false } } };
+    return {
+      doc(path){
+        const r = F.ref(db, 'store/' + keyOf(path));
+        return {
+          set: o => F.set(r, { d: enc(o), t: F.serverTimestamp() }),
+          async get(){ const s = await F.get(r); return snapOf(s.key, s.val()) },
+          onSnapshot(cb, err){ return F.onValue(r, s => cb(snapOf(s.key, s.val())), e => err && err(e)) }
+        };
+      },
+      collection(path){
+        const r = F.ref(db, 'store/' + keyOf(path));
+        return { onSnapshot(cb, err){ return F.onValue(r, s => {
+          const docs = []; s.forEach(c => { const x = snapOf(c.key, c.val()); if(x.exists) docs.push(x) });
+          cb({ docs });
+        }, e => err && err(e)) } };
+      }
+    };
+  }
+
+  const LOBBY = 'lobby';
+  window.claude = {
+    async use(what){
+      const env = await init();
+      if(what === 'room') return makeRoom(env, LOBBY);
+      if(what === 'db') return makeDb(env);
+      if(what === 'user') return { id: async () => env.uid };
+      return null;
+    }
+  };
+})();

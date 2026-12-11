@@ -1,0 +1,30 @@
+{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": "auth != null",
+        "$peer": {
+          ".write": "auth != null && $peer.beginsWith(auth.uid + '_')",
+          ".validate": "!newData.exists() || (newData.child('p').isString() && newData.child('p').val().length < 200000)"
+        }
+      }
+    },
+    "store": {
+      "players": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.child('d').isString() && newData.child('d').val().length < 50000"
+        }
+      },
+      "data": {
+        "users": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        }
+      }
+    }
+  }
+}

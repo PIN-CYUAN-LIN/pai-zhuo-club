@@ -446,6 +446,19 @@ body::before{background:var(--fiber),radial-gradient(110% 80% at 50% 25%,transpa
 <div class="toast" id="toast"></div>
 
 <script>
+// Firebase 專案設定（前端公開沒關係，安全靠 database.rules.json）。設成 null 就只有單機。
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAI60iWTsnoLYfSRkfY0PtV5x-OrOr5Onc",
+  authDomain: "pai-zhuo-club.firebaseapp.com",
+  databaseURL: "https://pai-zhuo-club-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "pai-zhuo-club",
+  storageBucket: "pai-zhuo-club.firebasestorage.app",
+  messagingSenderId: "1072106558756",
+  appId: "1:1072106558756:web:734359a7cdfab686714fb1"
+};
+</script>
+<script src="games/claude-shim.js"></script>
+<script>
 {
 // ===== 錢包與大廳 =====
 const KEY='club.v1';
@@ -592,7 +605,7 @@ const growth=(c,i)=>i>0?(c-i)/i:0;
 const CL={db:null,uid:null,ready:false,tm:null,decided:false,acct:'local'};
 (async()=>{await new Promise(r=>setTimeout(r,0));try{if(!window.claude||!window.claude.use)return;const [db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
   if(!db||!user)return;const uid=await user.id();if(!uid)return;CL.db=db;CL.uid=uid;CL.ready=true;startAcct();if(location.hash==='#rank')route()}catch(e){}})();
-// ---- 帳號進度：錢包、紀錄、各遊戲的存檔都跟著 claude.ai 帳號走 ----
+// ---- 帳號進度：錢包、紀錄、各遊戲的存檔都跟著雲端帳號走（Firebase 匿名帳號，綁在這個瀏覽器） ----
 const DEV=Math.random().toString(36).slice(2,9);
 function localPack(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('club.')&&k!==KEY)o[k]=localStorage.getItem(k)}}catch(e){}return o}
 function adopt(d,quiet){
@@ -642,7 +655,7 @@ function home(){document.body.classList.remove('ingame','wide');updTop(null);
       <div class="tx"><b>${g.name}</b><span class="d">${g.sub}</span></div></button>`}).join('')}
       <button class="gc rank" data-go="rank" style="--f1:#6b5a3a;--f2:#43361f"><div class="art"><svg viewBox="0 0 120 70" width="120" height="70"><rect x="10" y="34" width="28" height="30" rx="3" fill="#c9a45c" opacity=".7"/><rect x="46" y="16" width="28" height="48" rx="3" fill="#e0b65a"/><rect x="82" y="44" width="28" height="20" rx="3" fill="#c9a45c" opacity=".55"/><text x="60" y="44" text-anchor="middle" font-size="18" font-weight="900" fill="#3a2a12">1</text></svg></div><div class="tx"><b>排行榜</b><span class="d">比成長率，看誰最會贏</span></div></button></div>
     <div class="hist"><h2>籌碼紀錄</h2><ul>${S.log.length?S.log.slice(0,12).map(l=>{const g=GAMES.find(x=>x.id===l.g);return `<li><span>${g?g.name:'新增籌碼'}${l.m?` · <span class="mut">${esc(l.m)}</span>`:''}</span><span class="v ${l.n>0?'pos':'neg'}">${sgn(l.n)}</span></li>`}).join(''):'<li class="mut">還沒有紀錄</li>'}</ul></div>
-    <p class="mut" style="font-size:13px;margin-top:14px">${CL.acct==='synced'?'籌碼和進度存在你的 claude.ai 帳號，換裝置登入會接著用。':'籌碼和進度目前只存在這台裝置（登入 claude.ai 打開才會存到帳號）。'}</p>
+    <p class="mut" style="font-size:13px;margin-top:14px">${CL.acct==='synced'?'籌碼和進度有備份到雲端，綁在這個瀏覽器；清掉瀏覽器資料就會變成新玩家。':'籌碼和進度目前只存在這台裝置（連不上雲端）。'}</p>
     <div class="row" style="margin-top:8px;align-items:center"><button class="b3" id="muteBtn">音效：${mute?'關':'開'}</button><button class="b3" id="bgmBtn">背景音樂：${BGM.on?'開':'關'}</button><button class="b3" id="themeBtn">${document.documentElement.dataset.theme==='dark'?'深色':'淺色'}</button>
       <span class="mut" style="font-size:14px">電腦節奏</span><div class="seg" id="paceSeg">${[[0.7,'緊湊'],[1,'標準'],[1.4,'悠閒']].map(([v,l])=>`<button data-p="${v}" class="${pace===v?'on':''}">${l}</button>`).join('')}</div></div>`;
   v.querySelectorAll('.gc').forEach(b=>b.onclick=()=>{location.hash=b.dataset.g});
@@ -688,11 +701,11 @@ function detailHTML(p,mine){
     <h4>各遊戲</h4>${rows?`<div style="overflow-x:auto"><table class="rk"><thead><tr><th>遊戲</th><th>局數</th><th>勝率</th><th>淨輸贏</th><th>單局最大贏</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="mut">還沒有完成的牌局</p>'}
     <h4>最近紀錄</h4><ul class="loglist">${(p.log||[]).slice(0,12).map(l=>{const g=GAMES.find(x=>x.id===l.g);return `<li><span>${g?g.name:'新增籌碼'}${l.m?` · <span class="mut">${esc(l.m)}</span>`:''}<br><span class="mut" style="font-size:12px">${new Date(l.t).toLocaleString()}</span></span><span class="${l.n>0?'pos':'neg'}" style="font-weight:700;white-space:nowrap">${sgn(l.n)}</span></li>`}).join('')||'<li class="mut">沒有紀錄</li>'}</ul>`}
 function mePage(){const v=$('view');const me={nm:localStorage.getItem('club.nick')||'我',chips:S.chips,inv:S.inv,gr:growth(S.chips,S.inv),rounds:S.rounds,stats:S.stats,hist:S.hist.concat([{t:Date.now(),c:S.chips,i:S.inv}]),log:S.log};
-  const sync={synced:'進度存在你的 claude.ai 帳號，換手機或電腦登入同一個帳號會接著用。',loading:'正在讀取帳號裡的進度…',readonly:'你目前的權限不能寫入共用資料，進度只存在這台裝置。請頁面擁有者把你的權限調成 Contributor 以上。',local:'沒有用 claude.ai 登入打開，進度只存在這台裝置。'}[CL.acct]||'';
+  const sync={synced:'進度有備份到雲端，綁在這個瀏覽器；換手機或清掉瀏覽器資料會變成新玩家。',loading:'正在讀取帳號裡的進度…',readonly:'雲端拒絕寫入，進度暫時只存在這台裝置。',local:'連不上雲端，進度只存在這台裝置。'}[CL.acct]||'';
   v.innerHTML=`<div class="panel" style="margin-bottom:10px;font-size:14px"><b>存檔位置</b>　${sync}</div><div class="panel">${detailHTML(me,true)}</div><p class="mut" style="font-size:13px;margin-top:10px">成長率＝（目前籌碼－累計投入）÷ 累計投入。累計投入是起始的 10,000 加上你按「＋」新增的籌碼，所以靠加籌碼衝不上排行榜。</p>`}
 function rankPage(){
   const v=$('view');
-  if(!CL.ready){v.innerHTML=`<div class="panel"><h3 style="margin:0 0 6px">排行榜要登入才看得到</h3><p>排行榜存在這個頁面的共用資料裡，要用 claude.ai 帳號登入打開才能讀寫。你的個人紀錄還是可以在「我的紀錄」看。</p><button class="btn b2" onclick="location.hash='me'">看我的紀錄</button></div>`;return}
+  if(!CL.ready){v.innerHTML=`<div class="panel"><h3 style="margin:0 0 6px">排行榜暫時看不到</h3><p>現在連不上雲端，排行榜讀不到。你的個人紀錄還是可以在「我的紀錄」看。</p><button class="btn b2" onclick="location.hash='me'">看我的紀錄</button></div>`;return}
   const nk=localStorage.getItem('club.nick')||'';
   v.innerHTML=`<div class="panel" style="margin-bottom:10px"><div style="display:flex;gap:8px;align-items:center"><span class="mut" style="white-space:nowrap">榜上暱稱</span><input id="rkNick" maxlength="10" value="${esc(nk)}" placeholder="取個暱稱" style="flex:1;min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px"><button class="b3" id="rkSave">儲存</button></div></div>
     <div id="rkList" class="panel"><p class="mut" style="margin:0">讀取中…</p></div>
@@ -719,7 +732,7 @@ function showHelp(){modal(`<div class="guide"><h3>連線怎麼玩</h3>
   <p style="margin:0">麻將、大老二、德州撲克、橋牌可以和朋友連線同桌。一個人開房當房主，其他人用房號加入，空位由電腦補。</p>
   <h4><i>1</i>先把朋友加進來（房主做一次就好）</h4>
   <ol><li>打開這個頁面的分享選單，把朋友加進分享名單。</li>
-    <li>朋友要用自己的 claude.ai 帳號登入，再從你分享的連結打開。用公開連結或沒登入打開的人沒辦法連線。</li></ol>
+    <li>朋友打開同一個網址、輸入房號就能進來，不用註冊帳號。</li></ol>
   <table><tr><th>給朋友的權限</th><th>可以做什麼</th></tr><tr><td>Viewer</td><td>可以連線打牌，但不會出現在排行榜</td></tr><tr><td>Contributor 以上</td><td>可以連線打牌，也會上排行榜</td></tr></table>
   <h4><i>2</i>房主開房</h4>
   <ol><li>進想玩的遊戲，按「連線對戰」。</li><li>填暱稱，按「開新房間」，會拿到一組四位數房號。</li><li>把房號傳給朋友（LINE 就可以）。</li></ol>
@@ -738,7 +751,7 @@ function showHelp(){modal(`<div class="guide"><h3>連線怎麼玩</h3>
   <ul><li>玩家離開：他的位子改由電腦代打。用同一個暱稱回到同一間房，會回到原本的座位。</li>
     <li>房主離開：牌局在房主的手機上跑，房主關掉頁面這桌就結束。已經結算的輸贏不會受影響。</li></ul>
   <h4><i>?</i>常見問題</h4>
-  <ul><li><b>按「連線對戰」顯示沒辦法連線</b>：沒有用 claude.ai 登入打開，或用的是公開連結。請房主把你加進分享名單，再從那個連結打開。</li>
+  <ul><li><b>按「連線對戰」顯示沒辦法連線</b>：連不上連線伺服器。確認網路正常後重新整理；學校或公司網路擋住時換手機網路試試。</li>
     <li><b>輸入房號找不到房間</b>：確認四位數沒打錯，而且是在同一個遊戲裡加入；房主的頁面要開著。</li>
     <li><b>沒出現在排行榜</b>：要打滿 10 局，而且權限要 Contributor 以上。</li></ul>
   <div class="note">連線是透過房主的手機同步整桌狀態，懂技術的人看得到別人的牌，適合跟朋友打，不建議跟不熟的人賭真的東西。籌碼是虛擬的，存在各自手機的瀏覽器裡。</div>
