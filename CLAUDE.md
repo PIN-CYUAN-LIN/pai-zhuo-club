@@ -29,3 +29,4 @@
 - 練習場（單機）可以開提示；比賽場（連線）一律不給提示。
 - 介面要在 390px 寬的手機上好用；牌面永遠不透明、看得清楚。
 - 測試用的掛鉤：`window.__mjFast`、`window.__netFast` 讓電腦變快，`window.__mjRig(H)` 可以在發牌後改手牌。
+- 改完並確認能跑之後，直接 commit 並 push 到 GitHub（origin main），不用先問。推上去 GitHub Pages 就會更新。
