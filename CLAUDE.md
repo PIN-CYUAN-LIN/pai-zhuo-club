@@ -5,6 +5,8 @@
 ## 檔案
 
 - `index.html`：大廳外殼。錢包、排行榜、我的紀錄、路由（`#home`、`#rank`、`#me`、`#<遊戲 id>`）、共用工具（`window.Hub`：發牌、音效、背景音樂、輸贏音效 `result()`、橫幅、彈窗、下注列），以及全站樣式。樣式是一層層往後疊的：檔案最後面的「v5 絨布牌室」那段才是目前的視覺，前面幾段被它覆蓋。
+- `theme-v7.css`：v7「胡桃木私人牌室」整套介面樣式（agy 設計、Claude 整合），在 index.html 所有樣式之後載入，現在的外觀以它為準；最後一段是實測後補的修正。
+- `img/`：大廳插畫（遊戲封面 `cover-<id>.jpg`、首頁橫幅 `hero.jpg`）與網站圖示。index.html 的 `COVERS` 陣列列出有封面的遊戲。
 - `games/<遊戲>.js`：每個遊戲一支，用 `Hub.register({id, mount, unmount, key})` 註冊，自己注入自己的 CSS。
 - `games/mahjong-core.js`：麻將引擎（向聽、AI、台數計算），跟介面 `games/mahjong.js` 分開。
 - `games/net.js`：連線對戰共用的牌桌（房主跑引擎，其他人送動作）。七款都能開房：麻將、大老二、德州、橋牌空位補電腦；射龍門、百家樂、二十一點用 `noBots`（空位空著、中途可入座）和 `N.askMany`（同時問多位玩家，例如一起下注）。
