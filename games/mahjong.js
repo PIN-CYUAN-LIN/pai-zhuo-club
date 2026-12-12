@@ -9,7 +9,7 @@ const css=`
 .g-mahjong .t b{font-weight:900;font-size:calc(var(--w)*.5);color:#2b2622}
 .g-mahjong .t i{font-style:normal;font-weight:900;font-size:calc(var(--w)*.44);margin-top:calc(var(--w)*.04)}
 .g-mahjong .t.m i{color:var(--man)}.g-mahjong .t.p i,.g-mahjong .t.p b{color:var(--pin)}.g-mahjong .t.s i,.g-mahjong .t.s b{color:var(--sou)}
-.g-mahjong .t.h b{font-size:calc(var(--w)*.66)}.g-mahjong .t.zr b{color:var(--man)}.g-mahjong .t.zg b{color:var(--sou)}
+.g-mahjong .t.pic svg{width:88%;height:88%;display:block}.g-mahjong .t.h b{font-size:calc(var(--w)*.66)}.g-mahjong .t.zr b{color:var(--man)}.g-mahjong .t.zg b{color:var(--sou)}
 .g-mahjong .t.zw::after{content:"";position:absolute;inset:22% 20% 26%;border:2px solid #6c7f8c;border-radius:3px}
 .g-mahjong .t.back{background:linear-gradient(160deg,#3f6a5f,#2b4a42);box-shadow:inset 0 -3px 0 #1e332d,0 1px 2px rgba(0,0,0,.3)}
 .g-mahjong .t.last{box-shadow:inset 0 -3px 0 var(--tileS),0 0 0 2px var(--hi),0 0 10px rgba(224,182,90,.8)}
@@ -140,8 +140,45 @@ const hintOn=()=>!NET.on&&G.opt.hint;
 const never=()=>new Promise(()=>{});
 const spd=ms=>ms*[0.6,1,1.5,1][G.opt.speed??1];
 function newGame(opt){return{round:0,dealer:Math.floor(Math.random()*4),lian:0,hand:0,handsPlayed:0,scores:[0,0,0,0],opt:{...DEF,...opt},over:false}}
+// 筒子、條子畫成真牌的圖案（萬子和字牌本來就是寫字）
+const MJB='#215375',MJR='#9f2c22',MJG='#28643a',MJI='#fbf6ea';
+const pip=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${(r*.64).toFixed(2)}" fill="${MJI}"/><circle cx="${x}" cy="${y}" r="${(r*.34).toFixed(2)}" fill="${c}"/>`;
+const PINL=[
+  null,
+  [[20,15,7.6,MJG],[20,39,7.6,MJB]],
+  [[10,11,6.6,MJB],[20,27,6.6,MJR],[30,43,6.6,MJG]],
+  [[12,15,7,MJB],[28,15,7,MJG],[12,39,7,MJG],[28,39,7,MJB]],
+  [[11,12,6.4,MJB],[29,12,6.4,MJG],[20,27,6.4,MJR],[11,42,6.4,MJG],[29,42,6.4,MJB]],
+  [[13,10,6.2,MJG],[27,10,6.2,MJG],[13,28,6.2,MJR],[27,28,6.2,MJR],[13,44,6.2,MJR],[27,44,6.2,MJR]],
+  [[9,8,5,MJG],[20,14,5,MJG],[31,20,5,MJG],[13,32,5.6,MJR],[27,32,5.6,MJR],[13,45,5.6,MJR],[27,45,5.6,MJR]],
+  [8,21,34,47].flatMap(y=>[[13,y,5.7,MJB],[27,y,5.7,MJB]]),
+  [[12,MJB],[27,MJR],[42,MJG]].flatMap(([y,c])=>[8,20,32].map(x=>[x,y,5.5,c]))
+];
+const stick=(x,y,c,a=0,h=13)=>`<g transform="translate(${x} ${y}) rotate(${a})"><rect x="-2.6" y="${-h/2}" width="5.2" height="${h}" rx="2.6" fill="${c}"/><rect x="-2.6" y="-.6" width="5.2" height="1.2" fill="${MJI}"/><rect x="-.5" y="${-h/2+1.6}" width="1" height="${h/2-2.6}" fill="${MJI}" opacity=".55"/><rect x="-.5" y="1.6" width="1" height="${h/2-2.6}" fill="${MJI}" opacity=".55"/></g>`;
+const SOUL=[
+  null,
+  [[20,15,MJG,0,21],[20,40,MJG,0,21]],
+  [[20,15,MJG,0,21],[12,40,MJG,0,21],[28,40,MJG,0,21]],
+  [[12,15,MJG,0,21],[28,15,MJG,0,21],[12,40,MJG,0,21],[28,40,MJG,0,21]],
+  [[10,14,MJG,0,19],[30,14,MJG,0,19],[20,27,MJR,0,19],[10,40,MJG,0,19],[30,40,MJG,0,19]],
+  [15,40].flatMap(y=>[10,20,30].map(x=>[x,y,MJG,0,21])),
+  [[20,9,MJR,0,12],...[26,44].flatMap(y=>[10,20,30].map(x=>[x,y,MJG,0,12]))],
+  [[8,16,MJG,16],[16,16,MJG,-16],[24,16,MJG,16],[32,16,MJG,-16],[8,38,MJG,-16],[16,38,MJG,16],[24,38,MJG,-16],[32,38,MJG,16]],
+  [9,27,45].flatMap(y=>[9,20,31].map(x=>[x,y,x===20?MJR:MJG]))
+];
+// 一條：一隻鳥
+const BIRD=`<g><path d="M20 33 C11 37 7 46 9 51 C13 46 16 44 20 43 C24 44 27 46 31 51 C33 46 29 37 20 33Z" fill="${MJG}"/><path d="M20 35 L20 50 M14 40 L11 49 M26 40 L29 49" stroke="${MJI}" stroke-width="1" opacity=".7"/><ellipse cx="20" cy="26" rx="7.5" ry="9" fill="${MJG}"/><path d="M14 24 C17 30 22 32 26 30 C24 26 19 23 14 24Z" fill="${MJB}"/><circle cx="23" cy="14" r="5" fill="${MJR}"/><path d="M27.5 13 L32 14.5 L27.5 16Z" fill="#c8892c"/><circle cx="24" cy="13" r="1.2" fill="${MJI}"/><path d="M21 9.5 C21 6 23 4 25 5 C24 6.5 23.5 8 23.5 9.5Z" fill="${MJR}"/><path d="M18 34 L16 37 M22 34 L24 37" stroke="#c8892c" stroke-width="1.2"/></g>`;
+const ONEPIN=`<circle cx="20" cy="27" r="15" fill="${MJG}"/><circle cx="20" cy="27" r="12.4" fill="${MJI}"/><circle cx="20" cy="27" r="10.6" fill="${MJR}"/>${Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return`<circle cx="${(20+8.2*Math.cos(a)).toFixed(2)}" cy="${(27+8.2*Math.sin(a)).toFixed(2)}" r="1.5" fill="${MJI}"/>`}).join('')}<circle cx="20" cy="27" r="5.4" fill="${MJB}"/><circle cx="20" cy="27" r="2.6" fill="${MJI}"/><circle cx="20" cy="27" r="1.2" fill="${MJR}"/>`;
+const ARTC={};
+function tileArt(k){
+  if(ARTC[k])return ARTC[k];
+  const n=k%9,p=k<18;
+  const body=p?(n===0?ONEPIN:PINL[n].map(a=>pip(...a)).join('')):(n===0?BIRD:SOUL[n].map(a=>stick(...a)).join(''));
+  return ARTC[k]=`<svg class="art" viewBox="0 0 40 54" aria-hidden="true">${body}</svg>`;
+}
 function T(k,cls=''){
   if(k==null)return `<span class="t back ${cls}"></span>`;
+  if(k>=9&&k<27){const s='mps'[(k/9)|0];return `<span class="t ${s} pic ${cls}" title="${NUMS[k%9]+SUITS[(k/9)|0]}">${tileArt(k)}</span>`}
   if(k<27){const s='mps'[(k/9)|0];return `<span class="t ${s} ${cls}"><b>${NUMS[k%9]}</b><i>${SUITS[(k/9)|0]}</i></span>`}
   const h=k-27,c=h===4?'zr':h===5?'zg':h===6?'zw':'';return `<span class="t h ${c} ${cls}"><b>${h===6?'':HONS[h]}</b></span>`}
 const meldHTML=(m,hid)=>m.t==='akan'?`<span class="meld">${T(null)}${T(m.tiles[0],'" data-k="'+m.tiles[0])}${T(m.tiles[0],'" data-k="'+m.tiles[0])}${T(null)}</span>`:`<span class="meld">${(()=>{const gi=m.t==='chi'&&m.got!=null?m.tiles.indexOf(m.got):m.from!=null?0:-1;return m.tiles.map((k,i)=>T(k,(i===gi?'got':'')+'" data-k="'+k)).join('')})()}</span>`;
