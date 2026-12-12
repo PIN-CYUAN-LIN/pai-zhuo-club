@@ -611,7 +611,7 @@ function leaveOnline(silent){
 function backToSingle(){NET.on=false;PN=['你','阿明','美玲','老王'];const g=Hb.store(KEY);G=g&&g.scores?{...g,opt:{...DEF,...g.opt}}:newGame();H=null;
   Object.assign(U,{pending:null,sel:null,cur:null,think:null,lastLive:false});shell();render();loop()}
 
-Hb.register({id:'mahjong',name:'台灣麻將',sub:'十六張無花，對三家電腦',felt:['#35564e','#22382f'],
+Hb.register({id:'mahjong',name:'台灣麻將',sub:'十六張無花，對電腦或開房',felt:['#35564e','#22382f'],
   art:`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:3px" class="g-mahjong">${[0,1,2].map(k=>T(k)).join('')}<span style="width:6px"></span>${T(31)}${T(31)}</div>`,
   mount(el){root=el;alive=true;NET.on=false;setTimeout(()=>{try{if(innerWidth<600&&innerHeight>innerWidth&&!localStorage.getItem('club.mj.tip')){localStorage.setItem('club.mj.tip','1');Hb.toast('小提示：手機橫放，牌會大很多')}}catch(e){}},1500);PN=['你','阿明','美玲','老王'];
     const g=Hb.store(KEY);G=g&&g.scores?{...g,opt:{...DEF,...g.opt}}:newGame();Object.assign(U,{pending:null,sel:null,cur:null,think:null,lastLive:false});H=null;

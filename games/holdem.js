@@ -288,7 +288,7 @@ function netRender(S,N){
     if(N.seat>=0){if(amt>0)H.banner(root,'你贏了',H.sgn(amt),1500);H.result(amt,(T&&T.bb||20)*10)}}
 }
 
-H.register({id:'holdem',name:'德州撲克',sub:'無限注，對三家電腦',felt:['#2b4f55','#1c3539'],
+H.register({id:'holdem',name:'德州撲克',sub:'無限注，對電腦或開房',felt:['#2b4f55','#1c3539'],
   art:`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:3px;--cw:28px">${[{r:14,s:3},{r:13,s:3},{r:12,s:3},{r:11,s:3},{r:10,s:3}].map(c=>H.card(c)).join('')}</div>`,
   key(e){const k=e.key.toLowerCase(),c=s=>{const b=root.querySelector(s);if(b&&!b.disabled){b.click();return true}};
     if(k==='f')return c('[data-a=fold]');if(k==='c'||k===' ')return c('[data-a=call]')||c('[data-a=next]');if(k==='r')return c('[data-a=go]')||c('[data-a=raise]');if(k==='enter')return c('[data-a=go]')||c('[data-a=next]')},

@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>牌桌俱樂部</title>
+<meta name="description" content="手機就能玩的牌桌俱樂部：射龍門、台灣麻將、百家樂、德州撲克、大老二、二十一點、橋牌，免註冊，可以開房和朋友連線同桌。">
+<meta name="theme-color" content="#3b1a12">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<meta property="og:title" content="牌桌俱樂部">
+<meta property="og:description" content="七種牌桌遊戲，免註冊，輸入房號就能和朋友同桌。">
+<meta property="og:image" content="https://cardroom.live/img/hero.jpg">
+<meta property="og:url" content="https://cardroom.live/">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="手機上玩的牌桌遊戲大廳，有射龍門、台灣麻將、百家樂、德州撲克、大老二、二十一點和橋牌，籌碼共用。可以單人對電腦，也能開房連線對戰，有成長率排行榜。暖色磨砂玻璃介面，射龍門有 3D 實體牌桌。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -431,6 +440,28 @@ body::before{background:var(--fiber),radial-gradient(110% 80% at 50% 25%,transpa
 .g-bridge .lv button.on{background:var(--brass)!important;color:#3a2208!important}
 .g-bridge .sts .rd{color:#ff9f8c!important}
 .chipbtn.on{box-shadow:0 0 0 2px var(--ivory),0 0 0 4px var(--brass2),0 8px 0 rgba(0,0,0,.25),0 0 22px rgba(240,200,110,.8)!important}
+/* 手機上遊戲內頂列：讓遊戲名稱放得下 */
+@media(max-width:430px){body.ingame .top .in{gap:6px}body.ingame .backb{padding:0 12px;font-size:20px}body.ingame .backb .bk{display:none}
+  body.ingame .ibtn{width:36px;height:36px;min-height:36px}body.ingame .gname{font-size:17px}
+  body.ingame .wallet{padding-left:10px;gap:6px}body.ingame .wallet .chipi{display:none}body.ingame .wallet button{width:32px;height:32px;min-height:32px;font-size:20px}}
+/* ===== v6 插畫大廳 ===== */
+.hero-img{position:relative;display:block;margin:0 0 16px;border-radius:24px;overflow:hidden;aspect-ratio:16/8.4;min-height:170px;
+  background:#2a0f0a url(img/hero.jpg) center 38%/cover no-repeat;
+  box-shadow:inset 0 0 0 1px rgba(240,205,140,.35),0 2px 0 #140703,0 14px 28px rgba(20,0,0,.55)}
+.hero-img::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,4,2,0) 30%,rgba(20,4,2,.55) 62%,rgba(18,3,2,.9));pointer-events:none}
+.hero-img::after{content:'';position:absolute;inset:8px;border-radius:17px;border:1.5px dashed rgba(240,215,160,.38);pointer-events:none}
+.hero-img .hcap{position:absolute;left:20px;right:20px;bottom:18px}
+.hero-img .kick{margin:0 0 4px!important;font:400 13px/1 "Huninn","Noto Sans TC",sans-serif;letter-spacing:.18em;color:var(--brass1)!important}
+.hero-img h1{font:400 clamp(32px,9.5vw,50px)/1.05 "Huninn","Noto Sans TC",sans-serif!important;color:var(--ivory)!important;text-shadow:0 2px 0 rgba(0,0,0,.6),0 6px 18px rgba(0,0,0,.6)!important}
+.hero-img h1+p{margin:6px 0 0!important;color:#e9cfb4!important;font-size:14px;text-shadow:0 1px 2px #000}
+.gc .art{height:auto!important;aspect-ratio:4/3}
+.gc .art .cov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.05) contrast(1.03)}
+.gc .art:has(.cov)::before{content:'';position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 40%,transparent 55%,rgba(10,0,0,.45));pointer-events:none;z-index:1}
+.gc .art::after{z-index:2}
+.gc .net{z-index:3}
+@media(hover:hover){.gc:hover .art .cov{transform:scale(1.04)}}.gc .art .cov{transition:transform .5s ease}
+@media(max-width:430px){.logo{font-size:18px!important}.logo::before{width:24px!important;height:24px!important}}
+.logo{gap:8px}.logo::before{content:'';width:28px;height:28px;border-radius:8px;background:url(img/favicon.png) center/cover;box-shadow:0 0 0 1px rgba(240,205,140,.5),0 2px 4px rgba(0,0,0,.5);flex:none}
 </style>
 <main id="view" class="page"></main>
 
@@ -643,17 +674,18 @@ window.Hub={register:g=>GAMES.push(g),result,bgm:{get on(){return BGM.on},set:bg
   get alive(){return cur}};
 
 // ===== 首頁 =====
+const COVERS=['dragon','mahjong','baccarat','blackjack','holdem','bigtwo']; // img/cover-<id>.jpg；沒有圖的遊戲用原本的牌面
 function home(){document.body.classList.remove('ingame','wide');updTop(null);
   $('topIn').querySelector('.backb')?.remove();$('topIn').querySelector('.gname')?.remove();$('logo').style.display='';
   const v=$('view');
   const gr=growth(S.chips,S.inv);
-  v.innerHTML=`<div class="hero"><h1>今天坐哪桌？</h1><p>${GAMES.length} 張桌子</p></div>
+  v.innerHTML=`<div class="hero hero-img"><div class="hcap"><h1>今天坐哪桌？</h1><p>${GAMES.length} 張桌子 · 都能開房連線</p></div></div>
     <div class="me-card"><div><span class="mut">我的成長率</span><b class="${gr>0?'pos':gr<0?'neg':''}">${(gr>=0?'+':'')+(gr*100).toFixed(1)}%</b><span class="mut">累計投入 ${fmt(S.inv)} · 打了 ${S.rounds} 局</span></div>
       <div class="row" style="flex-wrap:nowrap"><button class="b3" data-go="me">我的紀錄</button><button class="btn b4" data-go="rank">排行榜</button></div></div>
     <div class="grid">${GAMES.map(g=>{const n=S.net[g.id]||0;return `<button class="gc" data-g="${g.id}" style="--f1:${g.felt[0]};--f2:${g.felt[1]}">
-      <div class="art">${g.art}</div>${n?`<span class="net">${sgn(n)}</span>`:''}
+      <div class="art">${COVERS.includes(g.id)?`<img class="cov" src="img/cover-${g.id}.jpg" alt="" decoding="async">`:g.art}</div>${n?`<span class="net">${sgn(n)}</span>`:''}
       <div class="tx"><b>${g.name}</b><span class="d">${g.sub}</span></div></button>`}).join('')}
-      <button class="gc rank" data-go="rank" style="--f1:#6b5a3a;--f2:#43361f"><div class="art"><svg viewBox="0 0 120 70" width="120" height="70"><rect x="10" y="34" width="28" height="30" rx="3" fill="#c9a45c" opacity=".7"/><rect x="46" y="16" width="28" height="48" rx="3" fill="#e0b65a"/><rect x="82" y="44" width="28" height="20" rx="3" fill="#c9a45c" opacity=".55"/><text x="60" y="44" text-anchor="middle" font-size="18" font-weight="900" fill="#3a2a12">1</text></svg></div><div class="tx"><b>排行榜</b><span class="d">比成長率，看誰最會贏</span></div></button></div>
+      <button class="gc rank" data-go="rank" style="--f1:#6b5a3a;--f2:#43361f"><div class="art"><img class="cov" src="img/cover-rank.jpg" alt="" decoding="async"></div><div class="tx"><b>排行榜</b><span class="d">比成長率，看誰最會贏</span></div></button></div>
     <div class="hist"><h2>籌碼紀錄</h2><ul>${S.log.length?S.log.slice(0,12).map(l=>{const g=GAMES.find(x=>x.id===l.g);return `<li><span>${g?g.name:'新增籌碼'}${l.m?` · <span class="mut">${esc(l.m)}</span>`:''}</span><span class="v ${l.n>0?'pos':'neg'}">${sgn(l.n)}</span></li>`}).join(''):'<li class="mut">還沒有紀錄</li>'}</ul></div>
     <p class="mut" style="font-size:13px;margin-top:14px">${CL.acct==='synced'?'籌碼和進度有備份到雲端，綁在這個瀏覽器；清掉瀏覽器資料就會變成新玩家。':'籌碼和進度目前只存在這台裝置（連不上雲端）。'}</p>
     <div class="row" style="margin-top:8px;align-items:center"><button class="b3" id="muteBtn">音效：${mute?'關':'開'}</button><button class="b3" id="bgmBtn">背景音樂：${BGM.on?'開':'關'}</button><button class="b3" id="themeBtn">${document.documentElement.dataset.theme==='dark'?'深色':'淺色'}</button>
@@ -680,7 +712,7 @@ function route(){
 function subHeader(name){
   $('logo').style.display='none';
   const ti=$('topIn');ti.querySelector('.backb')?.remove();ti.querySelector('.gname')?.remove();
-  ti.insertAdjacentHTML('afterbegin',`<button class="backb" id="backBtn">‹ 大廳</button><div class="gname">${name}</div>`);
+  ti.insertAdjacentHTML('afterbegin',`<button class="backb" id="backBtn" aria-label="回大廳">‹<span class="bk"> 大廳</span></button><div class="gname">${name}</div>`);
   $('backBtn').onclick=()=>{location.hash='home'};
 }
 const pct=g=>(g>=0?'+':'')+(g*100).toFixed(1)+'%';

@@ -375,7 +375,7 @@ function netRender(S,N){
 }
 
 H.register({id:'bridge',name:'橋牌',sub:'合約橋牌，和電腦搭檔',felt:['#5a4632','#3c2e21'],
-  art:`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;color:#f3ead8;font:900 28px 'Noto Serif TC',serif"><span>4♠</span><span style="--cw:32px">${H.card({r:14,s:3})}</span><span style="color:#f0a99c">3NT</span></div>`,
+  art:`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;color:#f3ead8;font:900 22px 'Noto Serif TC',serif"><span>4♠</span><span style="--cw:32px">${H.card({r:14,s:3})}</span><span style="color:#f0a99c">3NT</span></div>`,
   key(e){const k=e.key.toLowerCase();if(k==='escape'&&(B.pick||B.pend!=null)){B.pick=null;B.pend=null;render();return true}
     if(k==='enter'){const b=root.querySelector('[data-cfm]');if(b){b.click();return true}}
     if(k==='p'){const b=root.querySelector('[data-call=P]');if(b&&!b.disabled){b.click();return true}}},
