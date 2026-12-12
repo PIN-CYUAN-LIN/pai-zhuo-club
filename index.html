@@ -675,7 +675,7 @@ window.Hub={register:g=>GAMES.push(g),result,bgm:{get on(){return BGM.on},set:bg
   get alive(){return cur}};
 
 // ===== 首頁 =====
-const COVERS=['dragon','mahjong','baccarat','blackjack','holdem','bigtwo']; // img/cover-<id>.jpg；沒有圖的遊戲用原本的牌面
+const COVERS=['dragon','mahjong','baccarat','blackjack','holdem','bigtwo','bridge']; // img/cover-<id>.jpg；沒有圖的遊戲用原本的牌面
 function home(){document.body.classList.remove('ingame','wide');updTop(null);
   $('topIn').querySelector('.backb')?.remove();$('topIn').querySelector('.gname')?.remove();$('logo').style.display='';
   const v=$('view');
