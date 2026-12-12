@@ -684,9 +684,9 @@ function home(){document.body.classList.remove('ingame','wide');updTop(null);
     <div class="me-card"><div><span class="mut">我的成長率</span><b class="${gr>0?'pos':gr<0?'neg':''}">${(gr>=0?'+':'')+(gr*100).toFixed(1)}%</b><span class="mut">累計投入 ${fmt(S.inv)} · 打了 ${S.rounds} 局</span></div>
       <div class="row" style="flex-wrap:nowrap"><button class="b3" data-go="me">我的紀錄</button><button class="btn b4" data-go="rank">排行榜</button></div></div>
     <div class="grid">${GAMES.map(g=>{const n=S.net[g.id]||0;return `<button class="gc" data-g="${g.id}" style="--f1:${g.felt[0]};--f2:${g.felt[1]}">
-      <div class="art">${COVERS.includes(g.id)?`<img class="cov" src="img/cover-${g.id}.jpg" alt="" decoding="async">`:g.art}</div>${n?`<span class="net">${sgn(n)}</span>`:''}
+      <div class="art">${g.art}${COVERS.includes(g.id)?`<img class="cov" src="img/cover-${g.id}.jpg" alt="" decoding="async" onerror="this.remove()">`:''}</div>${n?`<span class="net">${sgn(n)}</span>`:''}
       <div class="tx"><b>${g.name}</b><span class="d">${g.sub}</span></div></button>`}).join('')}
-      <button class="gc rank" data-go="rank" style="--f1:#6b5a3a;--f2:#43361f"><div class="art"><img class="cov" src="img/cover-rank.jpg" alt="" decoding="async"></div><div class="tx"><b>排行榜</b><span class="d">比成長率，看誰最會贏</span></div></button></div>
+      <button class="gc rank" data-go="rank" style="--f1:#6b5a3a;--f2:#43361f"><div class="art"><img class="cov" src="img/cover-rank.jpg" alt="" decoding="async" onerror="this.remove()"></div><div class="tx"><b>排行榜</b><span class="d">比成長率，看誰最會贏</span></div></button></div>
     <div class="hist"><h2>籌碼紀錄</h2><ul>${S.log.length?S.log.slice(0,12).map(l=>{const g=GAMES.find(x=>x.id===l.g);return `<li><span>${g?g.name:'新增籌碼'}${l.m?` · <span class="mut">${esc(l.m)}</span>`:''}</span><span class="v ${l.n>0?'pos':'neg'}">${sgn(l.n)}</span></li>`}).join(''):'<li class="mut">還沒有紀錄</li>'}</ul></div>
     <p class="mut" style="font-size:13px;margin-top:14px">${CL.acct==='synced'?'籌碼和進度有備份到雲端，綁在這個瀏覽器；清掉瀏覽器資料就會變成新玩家。':'籌碼和進度目前只存在這台裝置（連不上雲端）。'}</p>
     <div class="row" style="margin-top:8px;align-items:center"><button class="b3" id="muteBtn">音效：${mute?'關':'開'}</button><button class="b3" id="bgmBtn">背景音樂：${BGM.on?'開':'關'}</button><button class="b3" id="themeBtn">${document.documentElement.dataset.theme==='dark'?'深色':'淺色'}</button>
