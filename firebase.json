@@ -1,0 +1,4 @@
+{
+  "database": { "rules": "database.rules.json" },
+  "functions": [{ "source": "server", "codebase": "default", "ignore": ["node_modules", "test", "local.js", "memstore.js"] }]
+}

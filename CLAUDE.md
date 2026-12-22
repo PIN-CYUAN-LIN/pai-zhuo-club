@@ -18,6 +18,15 @@
 - `img/rating-15.png`：輔15級官方標識，登入頁和大廳都要看得到，顯示不能小於 45×45（法規要求）。
 - `games/t3d.js` + `games/three.min.js`：3D 牌桌（射龍門、二十一點、百家樂在用），不支援 WebGL 時自動退回平面版。
 
+## 鑽石與伺服器（`diamond` 分支，還沒上線）
+
+- 兩種幣：`gold` 籌碼（打牌）、`dia` 鑽石（買外觀，分成買的 `lots` 和送的 `free`）。價格、儲值包、贈禮、每桌用哪種幣、鑽石換籌碼的開關都在 `server/config.js`，要改經濟設計先改這裡。`exchange.on` 打開等於賣籌碼，要先問過律師。
+- `server/core.js`：帳本與所有動作，不綁 Firebase；`fbstore.js` 是正式環境的儲存、`memstore.js` 是本機的。改餘額的請求都要帶 `req` 操作編號，重送只做一次。`admin.*`（入帳、退費、手動送鑽石）不能接到玩家請求。
+- `server/games/`：射龍門、百家樂、二十一點的伺服器發牌結算，賠率要跟 `games/*.js` 一致；改任何一邊都要跑 `server/test/parity.test.js`。差別只有一個：射龍門伺服器版要求餘額夠付最壞情況，不會變負數。遊戲畫面還沒接上，網站上的牌局仍是舊的前端結算。
+- 前端：`games/gem.js`（`window.Gem`）。`index.html` 的 `window.GEM_API` 是 null 就全部關閉。
+- 測試：`cd server && node --test`；看畫面：`node server/local.js --pay` 開 http://127.0.0.1:8797（只給本機，不驗證身分）。
+- 上線前還缺：Firebase 升級用量計費並部署、金流串接（`admin.paid` 要在驗過簽章後呼叫）、舊籌碼怎麼搬到伺服器、條款更新、紀錄定期清理。
+
 ## 執行
 
 網站放在 GitHub Pages：https://cardroom.live （網域在 Name.com，學生方案免費一年；根目錄的 CNAME 檔就是網域設定），推到 main 就會更新。本機測試要用 http 伺服器打開（例如 `python3 -m http.server`），直接開檔案時 Firebase 模組載不進來，只剩單人。

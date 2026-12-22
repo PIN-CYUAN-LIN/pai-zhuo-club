@@ -2001,3 +2001,15 @@ html[data-skin]:not([data-skin=classic]) body .g-bigtwo .bks i{background:var(--
 .legal-links a{display:inline-flex;align-items:center;min-height:44px}
 .agree{font-size:13px;line-height:1.6;color:var(--mut);margin:10px 0 0!important}
 .sheet .agree a{color:var(--red)}
+
+/* ---------- 鑽石 ---------- */
+.gem{width:1.15em;height:1.15em;vertical-align:-.2em;margin-right:4px}
+.gemp{margin:0 0 16px;padding:14px 16px;border-radius:16px;border:1px solid rgba(127,196,214,.35);background:rgba(20,9,7,.45)}
+.gemp p{margin:4px 0 0;font-size:14px}
+.gemb{display:flex;align-items:center;gap:6px;font-size:15px}
+.gemb .gem{width:26px;height:26px}
+.gemb b{font:900 28px/1 var(--v7-serif);font-variant-numeric:tabular-nums}
+.gemp .due-card{margin:12px 0 0}
+.packs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.packs button{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:92px;padding:12px 4px;border-radius:12px;border:1px solid rgba(218,178,106,.3);background:rgba(20,9,7,.55);color:#f3ead8;font:inherit;cursor:pointer}
+.packs .gem{width:22px;height:22px;margin:0}.packs b{font-size:19px;font-variant-numeric:tabular-nums}.packs span{font-size:13px;color:#ecd08c}

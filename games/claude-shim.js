@@ -90,6 +90,7 @@
           await A.signInWithCredential(au, cred); return 'switched' }
       },
       signOut: () => A.signOut(au),
+      token: () => au.currentUser.getIdToken(),
       // 刪除帳號：先（Google）重新確認身分，再刪雲端存檔和排行榜，最後刪登入帳號。每日領取紀錄規則不准刪，會留著
       // 回傳 false＝存檔已刪、但登入帳號沒刪成（只登出）
       async remove(){

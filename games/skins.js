@@ -35,10 +35,14 @@ const get=id=>LIST.find(s=>s.id===id),url={};
 function paint(g,w,h,id){const s=get(id);g.save();g.scale(w/320,h/448);s.draw(g,320,448);g.restore()}
 function img(id){if(!url[id]){const c=document.createElement('canvas');c.width=320;c.height=448;paint(c.getContext('2d'),320,448,id);url[id]=c.toDataURL('image/png')}return url[id]}
 // 存檔裡的值不可信（舊版、別的裝置、還沒開放的款式），認不得就用原本的
-function current(){let v='classic';try{v=JSON.parse(localStorage.getItem('club.skin'))}catch(e){}const s=get(v);return s&&!s.soon?s.id:'classic'}
+function current(){let v='classic';try{v=JSON.parse(localStorage.getItem('club.skin'))}catch(e){}const s=get(v);return s&&(!s.soon||has(s.id))?s.id:'classic'}
+// 買過的款式：以伺服器回來的為準，記一份在本機，打開網頁時不用等
+function owned(){try{const a=JSON.parse(localStorage.getItem('club.own'));return Array.isArray(a)?a:[]}catch(e){return []}}
+const has=id=>!!window.GEM_API&&owned().includes(id);
+function setOwned(a){try{localStorage.setItem('club.own',JSON.stringify(a))}catch(e){}apply()}
 function apply(){const id=current(),s=get(id),r=document.documentElement;if(r.dataset.skin===id)return;r.dataset.skin=id;
   if(id==='classic')['--skin-back','--mjb1','--mjb2','--mjb3'].forEach(k=>r.style.removeProperty(k));
   else{r.style.setProperty('--skin-back',`url(${img(id)})`);s.mj.forEach((c,i)=>r.style.setProperty('--mjb'+(i+1),c))}}
-window.Skins={LIST,get,paint,img,current,apply};
+window.Skins={LIST,get,paint,img,current,apply,has,setOwned};
 apply();
 })();

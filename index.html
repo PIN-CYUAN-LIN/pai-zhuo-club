@@ -486,6 +486,11 @@ window.FIREBASE_CONFIG = {
   appId: "1:1072106558756:web:734359a7cdfab686714fb1"
 };
 </script>
+<script>
+// 鑽石伺服器的網址。null＝功能關閉，外觀頁維持「即將推出」
+window.GEM_API = null;
+</script>
+<script src="games/gem.js?v=1"></script>
 <script src="games/skins.js?v=20261222201842"></script>
 <script src="games/claude-shim.js?v=20261222201842"></script>
 <script>
@@ -711,8 +716,8 @@ async function signOut(){if(!await ask('登出？','進度會留在你的 Google
 async function delMe(){if(!CL.ac){toast('連不上雲端，等一下再試');return}
   if(!await ask('刪除我的帳號和資料？',`籌碼、紀錄、各桌存檔、排行榜成績和登入帳號都會刪掉，<b>沒辦法復原</b>。${CL.google?'接著會請你再登入一次 Google，確認是本人。':''}`,'永久刪除'))return;
   CL.hold=true;clearTimeout(CL.atm);clearTimeout(CL.tm);CL.busy=true;
-  try{const ok=await CL.ac.remove();if(!ok)await ask('存檔已經刪除','登入帳號沒有刪成功。要連帳號一起刪，請寄信到 pclin7284@gmail.com。','知道了');resetLocal()}
-  catch(e){CL.hold=false;CL.busy=false;toast(/popup-closed|cancelled-popup|user-cancelled/.test(e&&e.code||'')?'已取消，資料沒有動':e&&e.code==='auth/user-mismatch'?'選到別的 Google 帳號，資料沒有動':'刪除沒有完成，請再試一次')}}
+  try{await Gem.erase();const ok=await CL.ac.remove();if(!ok)await ask('存檔已經刪除','登入帳號沒有刪成功。要連帳號一起刪，請寄信到 pclin7284@gmail.com。','知道了');resetLocal()}
+  catch(e){CL.hold=false;CL.busy=false;if(e&&e.code==='paid'){modal(`<h3>還不能刪除</h3><p>${esc(e.message)}</p><p>客服信箱：pclin7284@gmail.com</p><div class="btnrow"><button class="btn b2 full" data-close>知道了</button></div>`);return}toast(/popup-closed|cancelled-popup|user-cancelled/.test(e&&e.code||'')?'已取消，資料沒有動':e&&e.code==='auth/user-mismatch'?'選到別的 Google 帳號，資料沒有動':'刪除沒有完成，請再試一次')}}
 function refreshPage(){loadDue();if(!cur)route()}
 async function guestIn(b){if(b)b.disabled=true;for(let i=0;i<20&&!(CL.ready&&CL.decided);i++)await sleep(500);
   if(!CL.ready){if(b)b.disabled=false;toast('連不上伺服器，確認網路後再試');return}
@@ -762,7 +767,7 @@ let lastErr=0;function oops(msg){if(Date.now()-lastErr<4000)return;lastErr=Date.
     if(b.id==='oopsR'){closeModal();route()}else if(b.id==='oopsX'){try{localStorage.removeItem('club.'+id)}catch(e){}closeModal();route()}})}
 window.addEventListener('error',e=>{if(!e.message||e.message==='Script error.')return;oops(e.message)});
 window.addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&r.stack&&/games\/|index/.test(r.stack))oops(r.message||r)});
-window.Hub={register:g=>GAMES.push(g),result,bgm:{get on(){return BGM.on},set:bgmSet},played,betChip,thinkMs,tsec,get pace(){return pace},wallet,toast,sfx,buzz,card,deck,shuffle,sleep,store,modal,closeModal,ask,banner,fmt,sgn,betBar,SUIT,rName,
+window.Hub={get google(){return !!CL.google},register:g=>GAMES.push(g),result,bgm:{get on(){return BGM.on},set:bgmSet},played,betChip,thinkMs,tsec,get pace(){return pace},wallet,toast,sfx,buzz,card,deck,shuffle,sleep,store,modal,closeModal,ask,banner,fmt,sgn,betBar,SUIT,rName,
   get alive(){return cur}};
 
 // ===== 首頁 =====
@@ -845,17 +850,22 @@ function mePage(){const v=$('view');const me={nm:localStorage.getItem('club.nick
   const sync={synced:''+(CL.google?'進度存在你的 Google 帳號，換裝置登入就能接著玩。':'進度綁在這個瀏覽器；換手機或清掉瀏覽器資料就沒了。'),loading:'正在讀取帳號裡的進度…',readonly:'雲端拒絕寫入，進度暫時只存在這台裝置。',local:'連不上雲端，進度只存在這台裝置。'}[CL.acct]||'';
   v.innerHTML=`<div class="panel" style="margin-bottom:10px;font-size:14px"><b>存檔位置</b>　${sync}${CL.google?'':CL.ready?`<div style="margin-top:10px">${gBtn}</div>`:''}</div><div class="panel">${detailHTML(me,true)}</div><p class="mut" style="font-size:13px;margin-top:10px">成長率＝（目前籌碼－累計投入）÷ 累計投入。累計投入是起始籌碼加上每天領的籌碼，所以光靠領籌碼衝不上排行榜。</p><div class="panel" style="margin-top:14px;font-size:14px"><b>刪除帳號</b><p style="margin:6px 0 10px">刪掉籌碼、紀錄、存檔、排行榜成績和登入帳號，刪了就回不來。</p><button class="b3" id="delMe">刪除我的帳號和資料</button></div>`;$('delMe').onclick=delMe}
 // ---- 外觀：牌背。soon 的款式先登記想要，看哪款值得做（人數來自排行榜那份 players 資料的 w）----
-let wantN=null;
+let wantN=null,gemOff=null;
+// 可以買的款式
+const shopCard=(s,it,got,now)=>`<div class="skin${s.id===now?' on':''}"><img class="pv" src="${Skins.img(s.id)}" alt=""><b>${s.name}</b><small>${s.d}</small><span class="wn">${got?'已擁有':Gem.price(it)}</span>
+        ${got?`<button class="${s.id===now?'b3':'btn b2'}" data-use="${s.id}" ${s.id===now?'disabled':''}>${s.id===now?'使用中':'換上'}</button>`:`<button class="btn b4" data-buy="${s.id}">購買</button>`}</div>`;
 function skinPage(){const v=$('view');if(!S.sv){S.sv=1;save()}
   const draw=()=>{const now=Skins.current(),mine=S.want||[];
-    v.innerHTML=`<p class="mut" style="margin:0 0 12px">牌背只換外觀，不影響發牌和輸贏，也只有你自己看得到。撲克牌、3D 牌桌和麻將都會跟著換色。</p>
-    <div class="skins">${Skins.LIST.map(s=>{const w=mine.includes(s.id),n=(wantN&&wantN[s.id]||0)+(w?1:0);
+    v.innerHTML=`${Gem.panel()}<p class="mut" style="margin:0 0 12px">牌背只換外觀，不影響發牌和輸贏，也只有你自己看得到。撲克牌、3D 牌桌和麻將都會跟著換色。</p>
+    <div class="skins">${Skins.LIST.map(s=>{const it=s.soon&&Gem.item(s.id),got=Skins.has(s.id);if(it||got)return shopCard(s,it,got,now);const w=mine.includes(s.id),n=(wantN&&wantN[s.id]||0)+(w?1:0);
       return `<div class="skin${s.id===now?' on':''}">${s.draw?`<img class="pv" src="${Skins.img(s.id)}" alt="">`:'<span class="pc bk pv cl" style="width:96px;height:134px"></span>'}<b>${s.name}</b><small>${s.d}</small><span class="wn">${s.soon?n?`${n} 人想要`:'即將推出':'免費'}</span>
         ${s.soon?`<button class="b3" data-want="${s.id}" aria-pressed="${w}">${w?'已登記':'想要'}</button>`:`<button class="${s.id===now?'b3':'btn b2'}" data-use="${s.id}" ${s.id===now?'disabled':''}>${s.id===now?'使用中':'換上'}</button>`}</div>`}).join('')}</div>
-    <p class="mut" style="font-size:13px">即將推出的款式預計會收費，價格還沒定。按「想要」只是讓我們知道哪款受歡迎，不會扣錢，也不算訂購，再按一次就取消。</p>`;
+    <p class="mut" style="font-size:13px" ${Gem.me?'hidden':''}>即將推出的款式預計會收費，價格還沒定。按「想要」只是讓我們知道哪款受歡迎，不會扣錢，也不算訂購，再按一次就取消。</p>`;
+    Gem.bind(v);v.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>Gem.buy(Skins.get(b.dataset.buy)));
     v.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{store('skin',b.dataset.use);Skins.apply();sfx('card');toast('已換上「'+Skins.get(b.dataset.use).name+'」');draw()});
     v.querySelectorAll('[data-want]').forEach(b=>b.onclick=()=>{const k=b.dataset.want,a=S.want||[];S.want=a.includes(k)?a.filter(x=>x!==k):[...a,k];save();sfx('chip');draw()})};
   draw();
+  if(Gem.on){gemOff&&gemOff();gemOff=Gem.sub(()=>{if(location.hash==='#skins'&&!cur)draw()});if(CL.ready)Gem.load()}
   // 人數一次載入只讀一次，不持續監聽，省流量
   if(!wantN&&CL.ready){let off,done=false;const stop=()=>{done=true;off&&off()};
     off=CL.db.collection('players').onSnapshot(snap=>{if(done)return;const c={};snap.docs.forEach(d=>{const w=d.data().w;if(d.id!==CL.uid&&Array.isArray(w))new Set(w).forEach(k=>{if(Skins.get(k))c[k]=(c[k]||0)+1})});wantN=c;setTimeout(stop,0);if(location.hash==='#skins')draw()},()=>{});if(done)off()}}
