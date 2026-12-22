@@ -175,7 +175,8 @@ async function hand(my){
         if(acted.has(i)&&p.bet===t.maxBet)return;
         t.turn=i;upd();
         let a;
-        if(p.bot){const tc0=t.maxBet-p.bet,pot0=t.pot+t.seats.reduce((x,q)=>x+q.bet,0);
+        // 連線時看座位現在是誰：打到一半有人離開，馬上換電腦代打，不用每輪等到逾時
+        if(ONL?ONL.N.isBot(i):p.bot){const tc0=t.maxBet-p.bet,pot0=t.pot+t.seats.reduce((x,q)=>x+q.bet,0);
           let f=tc0===0?(t.board.length?0.8:0.6):(tc0>pot0*0.5?1.6:1.15);if(t.board.length===5)f*=1.2;
           a=botAct(i);if(a.t==='fold'&&tc0>0)f*=0.45;const ff=!ONL&&t.seats[0].folded;
           p.think=Date.now();upd();await H.sleep(ff?H.thinkMs(900,f,500,1600):H.thinkMs(p.base||6500,f,a.t==='fold'?1500:3000,20000));if(!live())return;p.think=false}
@@ -244,24 +245,25 @@ function botAct(i){
 const encC=cs=>(cs||[]).map(c=>String.fromCharCode(65+(c.r-2)*4+c.s)).join('');
 const decC=x=>[...(x||'')].map(ch=>{const v=ch.charCodeAt(0)-65;return{r:Math.floor(v/4)+2,s:v%4}});
 function netTable(){return H.netTable({game:'holdem',title:'德州撲克',seats:4,seatLabels:['1','2','3','4'],botNames:['電腦阿德','電腦小凱','電腦Joy','電腦老陳'],
-  defaultOpt:{bb:20},optMax:{bb:400},lim:o=>({lose:1000*o.bb,win:3000*o.bb}),root:()=>root,
+  defaultOpt:{bb:20},optMax:{bb:400},lim:o=>({lose:1000*o.bb,win:3000*o.bb}),
+  quit:(g,N)=>{const p=g.s[N.seat];return g.lv&&p&&!p.w?p.c||0:0},quitWhy:'這手已經下的注算輸',root:()=>root,
   optsHTML:(o,host)=>host?`<p class="mut" style="margin:0 0 6px;font-size:14px">盲注（每人 100 個大盲上桌，每手輸贏直接進出自己的籌碼）</p><div class="seg">${[20,100,400].map(b=>`<button data-b="${b}" class="${o.bb===b?'on':''}">${b/2}/${b}</button>`).join('')}</div>`:`<p class="mut" style="margin:0;font-size:14px">盲注 ${o.bb/2}/${o.bb}，每手輸贏直接進出自己的籌碼</p>`,
   optsBind:(el,N)=>{el.onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;N.opt.bb=+b.dataset.b;N.publish()}},
   start:hostRun,render:netRender,back:()=>{ONL=null;T=null;UI.res=null;const s=H.store('holdem');if(s&&s.seats){T={...s,board:[],pot:0};T.seats.forEach(p=>{p.hole=null;p.bet=0});bindTable();play()}else sitScreen()}})}
 async function hostRun(N,t){
-  const bb=N.opt.bb;tok++;const my=tok;let thn=0;
+  const bb=N.opt.bb;tok++;const my=tok;let thn=0,st0=null; // st0：這手開始前每家的籌碼，結算後清掉
   T={sb:bb/2,bb,btn:0,board:[],pot:0,seats:N.seats.map((s,i)=>({name:s.nm,stack:bb*100,aggr:.6+Math.random()*.8,loose:Math.random()*.08,base:4000+Math.random()*6000}))};
-  const pub=()=>{const x=T;N.gs={sb:x.sb,bb:x.bb,btn:x.btn,turn:x.turn??-1,bd:encC(x.board),pot:x.pot,sr:x.street||'',mb:x.maxBet||0,mr:x.minRaise||x.bb,log:x.log||'',
+  const pub=()=>{const x=T;N.gs={lv:st0?1:0,sb:x.sb,bb:x.bb,btn:x.btn,turn:x.turn??-1,bd:encC(x.board),pot:x.pot,sr:x.street||'',mb:x.maxBet||0,mr:x.minRaise||x.bb,log:x.log||'',
     ann:x.ann?{who:x.ann.who,what:x.ann.what,k:x.ann.k}:null,
-    s:x.seats.map(p=>{if(p.think&&!p._tn)p._tn=++thn;if(!p.think)p._tn=0;return{n:p.name,st:p.stack,b:p.bet||0,f:!!p.folded,a:!!p.allin,l:p.label||'',w:!!p.winner,sh:!!p.show,h:encC(p.hole),th:p._tn||0}})};N.publish()};
+    s:x.seats.map((p,i)=>{if(p.think&&!p._tn)p._tn=++thn;if(!p.think)p._tn=0;return{n:p.name,c:st0?Math.max(0,st0[i]-p.stack):0,st:p.stack,b:p.bet||0,f:!!p.folded,a:!!p.allin,l:p.label||'',w:!!p.winner,sh:!!p.show,h:encC(p.hole),th:p._tn||0}})};N.publish()};
   const ask=i=>{const p=T.seats[i],tc=T.maxBet-p.bet,minR=Math.min(p.bet+p.stack,T.maxBet+T.minRaise);
     return N.ask(i,'act',{tc,minR,max:p.bet+p.stack},30000,v=>v&&['fold','call','raise'].includes(v.t)&&(v.t!=='raise'||Number.isFinite(v.to)),()=>({t:tc?'fold':'call'}))};
   ONL={N,t,pub,ask};
   while(alive&&!N.dead(t)&&my===tok){
     T.seats.forEach((p,i)=>{p.name=N.seats[i].nm;p.bot=N.isBot(i);if(p.stack<bb)p.stack=bb*100});
-    const st0=T.seats.map(p=>p.stack);
+    st0=T.seats.map(p=>p.stack);
     await hand(my);if(!alive||N.dead(t)||my!==tok)return;
-    N.res={id:++N.rid,pay:T.seats.map((p,i)=>p.stack-st0[i]),log:T.log};pub();if(!await N.sleep(1800,t))return;
+    N.res={id:++N.rid,pay:T.seats.map((p,i)=>p.stack-st0[i]),log:T.log};st0=null;pub();if(!await N.sleep(1800,t))return;
     T.btn=(T.btn+1)%4;
   }
 }
@@ -296,6 +298,7 @@ H.register({id:'holdem',name:'德州撲克',sub:'無限注，對電腦或開房'
     // 舊版是買入制：把當時坐在桌上的籌碼退回錢包，之後改成每手結算
     if(s&&s.seats&&!s.v2){const back=s.seats[0].stack||0;if(back>0)H.wallet.add(back,'holdem','舊版桌上籌碼退回');s.v2=1;H.store('holdem',s)}
     if(s&&s.seats){T={...s,board:[],pot:0};T.seats.forEach(p=>{p.hole=null;p.bet=0});bindTable();play()}else sitScreen()},
+  online(){tok++;NET.open()},
   unmount(){alive=false;tok++;
     if(NET&&NET.on){NET.leave(true);T=null;ONL=null}
     settleOpenHand();

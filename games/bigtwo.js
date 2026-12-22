@@ -125,7 +125,7 @@ function render(){
     <div class="msg">${msg}${can&&NET&&NET.on?NET.countdown():''}</div>
     <div class="acts"><button class="btn b3" data-a="clr" ${sel.size?'':'disabled'}>清除</button><button class="btn b3" data-a="pass" ${can&&s.table?'':'disabled'}>過</button><button class="btn b3" data-a="hint" ${can?'':'disabled'}>提示</button><button class="btn b1" data-a="play" ${can&&a&&beats(a,s.table)&&(!s.first||has(a.cs,C3))?'':'disabled'}>出牌</button></div>
     <div class="row" style="margin-top:8px"><button class="b3" data-a="sort">排序：${st.sortBy==='suit'?'花色':'大小'}</button>${NET&&NET.on?`<span class="mut" style="align-self:center;font-size:14px">房號 <b>${H.esc(NET.code)}</b> · 每張 ${st.unit}${s.spect?' · 觀戰中':''}</span><button class="b3" data-a="nleave">離開房間</button>`:`<button class="b3" data-a="unit">每張 ${st.unit}</button>${s.over?'<button class="btn b2" data-a="new">再來一局</button>':''}<button class="btn b4" data-a="online">連線對戰</button>`}</div>
-    </div><p class="mut" style="font-size:13px">本版規則：梅花 3 先出；可出單張、對子、五張牌型（順子＜同花＜葫蘆＜鐵支＜同花順），順子只算 3 到 A（不含 A2345、23456 這類帶 2 的順子），同花算一種牌型。鐵支、同花順可以壓單張和對子。有人出完牌就結束，其他人按剩牌付錢：1–7 張 ×1、8–12 張 ×2、13 張沒出 ×3。單人局出過牌後中途離開，照你手上剩的牌算輸。</p>`;
+    </div><p class="mut" style="font-size:13px">本版規則：梅花 3 先出；可出單張、對子、五張牌型（順子＜同花＜葫蘆＜鐵支＜同花順），順子只算 3 到 A（不含 A2345、23456 這類帶 2 的順子），同花算一種牌型。鐵支、同花順可以壓單張和對子。有人出完牌就結束，其他人按剩牌付錢：1–7 張 ×1、8–12 張 ×2、13 張沒出 ×3。出過牌後中途離開，照你手上剩的牌算輸，單人、連線都一樣。</p>`;
 }
 function newRound(){
   const d=H.deck();const hands=[[],[],[],[]];for(let i=0;i<52;i++)hands[i%4].push(d[i]);
@@ -173,7 +173,8 @@ function finish(w){
 const encC=cs=>cs.map(c=>String.fromCharCode(65+(c.r-2)*4+c.s)).join('');
 const decC=x=>[...(x||'')].map(ch=>{const v=ch.charCodeAt(0)-65;return{r:Math.floor(v/4)+2,s:v%4}});
 function netTable(){return H.netTable({game:'bigtwo',title:'大老二',seats:4,seatLabels:['1','2','3','4'],botNames:['電腦阿宏','電腦小美','電腦老李','電腦阿珠'],
-  defaultOpt:{unit:settings().unit},matchOpt:{unit:10},optMax:{unit:500},lim:o=>({lose:13*mult(13)*o.unit,win:39*mult(13)*o.unit}),root:()=>root,
+  defaultOpt:{unit:settings().unit},matchOpt:{unit:10},optMax:{unit:500},lim:o=>({lose:13*mult(13)*o.unit,win:39*mult(13)*o.unit}),
+  quit:(g,N)=>{const n=(g.h[N.seat]||'').length;return g.over||!n||n>=13?0:n*mult(n)*N.agreed('unit')},quitWhy:'照你手上剩的牌算輸',root:()=>root,
   optsHTML:(o,host)=>host?`<p class="mut" style="margin:0 0 6px;font-size:14px">每張牌多少籌碼</p><div class="seg">${[10,50,100,500].map(u=>`<button data-u="${u}" class="${o.unit===u?'on':''}">${u}</button>`).join('')}</div>`:`<p class="mut" style="margin:0;font-size:14px">每張 ${o.unit}</p>`,
   optsBind:(el,N)=>{el.onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;N.opt.unit=+b.dataset.u;N.publish()}},
   start:hostRun,render:netRender,back:()=>{PN=['你','阿宏','小美','老李'];newRound()}})}
@@ -248,6 +249,7 @@ H.register({id:'bigtwo',name:'大老二',sub:'梅花 3 先出，先出完的贏'
         st.sel=new Set();if(p)st.hands[0].forEach((c,i)=>{if(has(p.cs,c))st.sel.add(i)});st.msg=p?'':'沒有牌壓得過，只能過';render();return}
       if(a==='play'){const a2=analyze(st.hands[0].filter((c,i)=>st.sel.has(i)));st.sel=new Set();if(online){NET.act(encC(a2.cs));render();return}apply(0,a2);st.wait&&st.wait()}};
     newRound()},
+  online(){tok++;NET.open()},
   unmount(){escapePenalty();alive=false;tok++;if(NET&&NET.on)NET.leave(true)}
 });
 if(typeof module!=='undefined')module.exports={analyze,beats,combos,legal,aiPlay,cv};

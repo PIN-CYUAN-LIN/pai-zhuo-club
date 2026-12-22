@@ -107,7 +107,8 @@ function flip(){const p=st.pend;if(!p)return;st.pend=null;const {d,msg,t}=p;st.t
 let NET=null;
 const enc=c=>c?{r:c.r,s:c.s}:null;
 function netTable(){return H.netTable({game:'dragon',title:'射龍門',seats:6,seatLabels:['1','2','3','4','5','6'],noBots:true,botNames:[],
-  defaultOpt:{max:5000},stake:v=>v&&v.bet,lim:(o,bet)=>({lose:3*bet+ANTE,win:3*bet}),root:()=>root,
+  defaultOpt:{max:5000},stake:v=>v&&v.bet,lim:(o,bet)=>({lose:3*bet+ANTE,win:3*bet}),
+  quit:(g,N)=>{const o=g.ch[N.seat];return o?Math.min(o.bet||0,N.bet||0)+ANTE:g.ph==='bet'&&N.betting()?(N.bet||0)+ANTE:0},quitWhy:'底注和這局的下注算輸',root:()=>root,
   optsHTML:(o,host)=>host?`<p class="mut" style="margin:0 0 6px;font-size:14px">每局下注上限（底注 ${ANTE} 另計）</p><div class="seg">${[1000,5000,20000,100000].map(u=>`<button data-u="${u}" class="${o.max===u?'on':''}">${H.fmt(u)}</button>`).join('')}</div><p class="mut" style="font-size:13px;margin:8px 0 0">每局上桌的人都付底注 ${ANTE}。空位不補電腦，朋友中途進來，下一局就能上桌。</p>`:`<p class="mut" style="margin:0;font-size:14px">每局下注上限 ${H.fmt(o.max)}，底注 ${ANTE}</p>`,
   optsBind:(el,N)=>{el.onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;N.opt.max=+b.dataset.u;N.publish()}},
   start:netHost,render:netRender,back:()=>{st.phase='idle';st.posts=[];st.third=null;st.msg='';render()}})}
@@ -179,6 +180,7 @@ H.register({id:'dragon',name:'射龍門',sub:'兩根門柱，射中間',felt:['#
       else if(b.dataset.chip){H.betChip(st,b.dataset.chip,H.wallet.get());H.sfx('chip');render()}};
     root.onchange=e=>{if(e.target.id==='oddsT'){st.odds=e.target.checked;save();render()}};
     render();start3()},
+  online(){if(st.pend)flip();if(st.phase==='bet')pass();NET.open()},
   unmount(){if(NET&&NET.on)NET.leave(true);if(st.pend)flip();alive=false;save()},
   key(e){const k=e.key.toLowerCase(),q=s=>root.querySelector(s);const click=s=>{const b=q(s);if(b&&!b.disabled){b.click();return true}};
     if(k===' '||k==='enter')return click('#deal')||click('#flipB')||click('#next')||(st.phase==='bet'&&click('#shoot.btn.b1'));

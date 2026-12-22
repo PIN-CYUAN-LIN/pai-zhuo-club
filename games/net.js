@@ -66,6 +66,21 @@ H.seeOpt=(N,S)=>{const o={...S.opt},k=JSON.stringify(o),now=Date.now();if(!N.loc
   for(const x in N.lockOpt)if(typeof N.lockOpt[x]==='number'&&+w.o[x]<N.lockOpt[x])N.lockOpt[x]=+w.o[x]};
 // 房主剛改完底注就按開始：等大家看得到 3 秒再開打，回傳還要等多久
 H.optWait=N=>N.newOpt&&!N.mm?Math.max(0,3000-(Date.now()-N.newOpt.t)):0;
+// 邀請連結：網址長這樣 …/#bigtwo/1234，點開登入後直接入座
+H.takeInvite=g=>{const v=H.invite;if(!v||v.g!==g)return null;H.invite=null;try{history.replaceState(null,'','#'+g)}catch(e){}return v.c};
+H.inviteAsk=(root,g,title,c,go,no)=>{const hash=h=>{try{history.replaceState(null,'','#'+h)}catch(e){}};hash(g+'/'+c); // 還沒入座前網址留著房號，重新整理也不會丟
+  root.innerHTML=`<div class="panel"><h3 style="font:900 22px 'Noto Serif TC',serif;margin:0 0 4px">朋友邀你打${esc(title)}</h3><p class="mut" style="margin:0 0 10px;font-size:14px">房號 <b>${esc(c)}</b>，填個暱稱就入座。</p>
+    <input id="ivNick" maxlength="10" placeholder="你的暱稱，例如：品全" style="width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;margin:0 0 12px">
+    <button class="btn b1" data-ivgo style="width:100%">入座</button><button class="b3" data-ivno style="margin-top:10px">先不要</button></div>`;
+  root.querySelector('[data-ivgo]').onclick=()=>{const v=root.querySelector('#ivNick').value.trim();if(!v){H.toast('先填暱稱');return}hash(g);go(H.nick(v))};
+  root.querySelector('[data-ivno]').onclick=()=>{hash(g);no()}};
+H.inviteBtn='<button class="btn b2" data-share style="width:100%;margin-top:10px">邀請朋友（傳連結）</button>';
+H.shareRoom=async(g,title,c)=>{const url=location.origin+location.pathname+'#'+g+'/'+c,text=`來打${title}！房號 ${c}，點連結直接入座`;
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text+'\n'+url);H.toast('已複製邀請連結，貼給朋友')}
+  catch(e){H.modal(`<h3>邀請連結</h3><p style="font-size:14px">長按複製，傳給朋友。</p><p style="word-break:break-all;user-select:all;-webkit-user-select:all">${esc(url)}</p><div class="btnrow"><button class="btn b2 full" data-close>關閉</button></div>`)}};
+// 牌打到一半離開：確認要扣多少
+H.askQuit=(amt,why)=>H.ask('現在離開？',`這局還沒打完，${why}，會扣 <b>${H.fmt(amt)}</b> 籌碼。`,'離開');
 H.seekHTML='<div class="panel"><p class="mut" style="margin:0">幫你找桌中…</p></div>';
 const W4=['東','南','西','北'];
 // cfg: {game, title, seats(4), seatLabels, botNames, defaultOpt, optsHTML(opt,isHost), optsBind(el,N), start(N), render(S,N), back(), fast}
@@ -87,6 +102,8 @@ H.netTable=function(cfg){
   function bindTables(r){r.querySelectorAll('[data-code]').forEach(b=>b.onclick=()=>{const n=H.nick(r.querySelector('#ntNick').value.trim());if(!n){H.toast('先填暱稱');return}join(n,b.dataset.code)})}
   function tablesOnly(){const r=root(),box=r.querySelector('#ntTables');if(!box){entry();return}box.innerHTML=tablesHTML(listTables());bindTables(r)}
   function entry(){
+    const iv=H.takeInvite(cfg.game);if(iv){const nk0=H.nick();if(nk0){join(nk0,iv);return}
+      N.phase='invite';H.inviteAsk(root(),cfg.game,cfg.title,iv,v=>join(v,iv),()=>{N.phase='entry';entry()});return}
     const r=root(),vN=H.nick(),vC='';const tables=listTables();
     r.innerHTML=`<div class="panel"><h3 style="font:900 22px 'Noto Serif TC',serif;margin:0 0 4px">${esc(cfg.title)}連線對戰</h3>
       <p class="mut" style="margin:0 0 10px;font-size:14px">快速配對會幫你找其他正在線上的玩家；想跟朋友打就開房，把房號給他們。${cfg.noBots?'':'空位由電腦補，'}輸贏進各自的籌碼。</p>
@@ -97,7 +114,7 @@ H.netTable=function(cfg){
       <div style="display:flex;gap:8px;margin-top:10px"><input id="ntCode" inputmode="numeric" maxlength="4" value="${esc(vC)}" placeholder="四位數房號" style="flex:1;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px"><button class="btn b2" data-nj>加入</button></div>
       <div id="ntTables">${tablesHTML(tables)}</div>
       <button class="b3" data-nb style="margin-top:12px">回到單人</button>
-      <p class="mut" style="font-size:12px;margin:10px 0 0">把網址和房號傳給朋友，打開網址、登入後輸入房號就能進來。</p></div>`;
+      <p class="mut" style="font-size:12px;margin:10px 0 0">開房後按「邀請朋友」傳連結，朋友點開、登入就直接入座。</p></div>`;
     const nk=()=>H.nick(r.querySelector('#ntNick').value.trim());
     r.querySelector('[data-nm]').onclick=()=>{const n=nk();if(!n){H.toast('先填暱稱');return}match(n)};
     r.querySelector('[data-nh]').onclick=()=>{const n=nk();if(!n){H.toast('先填暱稱');return}host(n)};
@@ -142,7 +159,7 @@ H.netTable=function(cfg){
     if(!rd){if(b)b.remove();return}if(!b){b=document.createElement('div');b.id='ntReady';document.body.appendChild(b)}
     b.textContent=`準備好下一局 ${rd[0]}/${rd[1]} 人`}
   N.humans=()=>N.seats.map((s,i)=>s.k==='h'||s.k==='p'?i:-1).filter(i=>i>=0);
-  N.snap=()=>({v:1,rn:N.rn,g:cfg.game,st:N.st,mm:N.mm?1:undefined,go:N.mm&&N.goAt?Math.max(0,N.goAt-Date.now()):undefined,seats:N.seats.map(s=>({k:s.k,nm:s.k==='o'?'':s.nm,peer:s.k==='p'?s.peer:undefined})),opt:N.opt,gs:N.gs,
+  N.snap=()=>({v:1,rn:N.rn,rid:N.rid,g:cfg.game,st:N.st,mm:N.mm?1:undefined,go:N.mm&&N.goAt?Math.max(0,N.goAt-Date.now()):undefined,seats:N.seats.map(s=>({k:s.k,nm:s.k==='o'?'':s.nm,peer:s.k==='p'?s.peer:undefined})),opt:N.opt,gs:N.gs,
     pd:N.pd?{...N.pd,rem:Math.max(0,N.pd.until-Date.now())}:null,res:N.res,
     rd:N.res&&N.res.id!=null?[N.humans().filter(i=>N.acks[i]===N.res.id).length,N.humans().length]:null});
   N.publish=()=>{if(!N.on||!N.isHost)return;const S=N.snap();
@@ -197,8 +214,18 @@ H.netTable=function(cfg){
   N.myTurn=()=>{const pd=N.S&&N.S.pd;if(!pd||N.seat<0||(N.answered&&N.answered.has(pd.id)))return false;return pd.ss?pd.ss.includes(N.seat)&&!pd.done.includes(N.seat):pd.s===N.seat};
   // 這桌一局最多輸贏多少：對莊家的遊戲看自己這局真的押了多少（stake）；
   // 其他的看底注設定，配對桌用標準設定、開房用房主的設定（不超過選單裡的最大值）
-  const limits=()=>{const o={...cfg.defaultOpt,...(N.mm?cfg.matchOpt:null)};if(!N.mm)for(const k in cfg.optMax){const v=+(N.lockOpt||{})[k];if(v>0)o[k]=Math.min(v,cfg.optMax[k])}return cfg.lim(o,N.bet||0)};
-  N.paySeen=(id,amt,note)=>{if(N.seat<0)return;const key='club.net.'+cfg.game+'.'+N.code+'.'+(N.S&&N.S.rn||'')+'.'+id;let done=false;try{done=!!sessionStorage.getItem(key);sessionStorage.setItem(key,'1')}catch(e){}
+  const agreed=()=>{const o={...cfg.defaultOpt,...(N.mm?cfg.matchOpt:null)};if(!N.mm)for(const k in cfg.optMax){const v=+(N.lockOpt||{})[k];if(v>0)o[k]=Math.min(v,cfg.optMax[k])}return o};
+  N.agreed=k=>agreed()[k];
+  const limits=()=>cfg.lim(agreed(),N.bet||0);
+  const payKey=id=>'club.net.'+cfg.game+'.'+N.code+'.'+(N.S&&N.S.rn||'')+'.'+id;
+  // 這局打到一半離開要付多少（cfg.quit 給金額，不超過這桌上限）；離開過的這局記成已結算，再回來也不會重複算
+  const quitAmt=()=>{const S=N.S;if(!N.R||!S||N.seat<0||S.st!=='play'||!S.gs||S.gs.ph==='done'||!cfg.quit)return 0; // done：這局已經開完，等下一局
+    try{if(S.rid!=null&&sessionStorage.getItem(payKey(S.rid+1)))return 0}catch(e){}
+    let a=0;try{a=+cfg.quit(S.gs,N)||0}catch(e){}return Math.round(Math.max(0,Math.min(a,limits().lose)))};
+  const payQuit=()=>{const a=quitAmt();if(!a)return;try{if(N.S.rid!=null)sessionStorage.setItem(payKey(N.S.rid+1),'1')}catch(e){}
+    H.wallet.add(-a,cfg.game,'連線中途離開');H.played&&H.played(cfg.game,-a);H.toast(`中途離開，扣 ${H.fmt(a)}`)};
+  N.betting=()=>!!(N.S.pd&&N.answered&&N.answered.has(N.S.pd.id));
+  N.paySeen=(id,amt,note)=>{if(N.seat<0)return;const key=payKey(id);let done=false;try{done=!!sessionStorage.getItem(key);sessionStorage.setItem(key,'1')}catch(e){}
     if(done)return;amt=H.fairLoss(N,H.clampPay(amt,limits()));N.bet=0;if(amt)H.wallet.add(amt,cfg.game,note||`連線 ${N.code}`);H.played&&H.played(cfg.game,amt||0)};
   function apply(S){if(!N.on)return;N.S=S;if(S.st==='lobby')N.bet=0;
     H.seeOpt(N,S);
@@ -213,8 +240,8 @@ H.netTable=function(cfg){
         <b>${s.k==='o'?`<span class="mut" style="font-weight:400">${cfg.noBots?'空位':'等人加入（開始時由電腦補）'}</span>`:esc(s.nm)}</b>${s.k==='h'?'<span class="mut" style="font-size:12px">房主</span>':''}${i===m?'<span style="color:var(--red);font-size:12px;font-weight:700">你</span>':''}</div>`).join('')}</div>
       <div id="ntOpt">${cfg.optsHTML(S.opt,N.isHost)}</div>
       ${N.isHost?`<button class="btn b1" data-ns style="width:100%;margin-top:12px">開始（${N.humans().length} 人${cfg.noBots?'':'＋電腦'}）</button>`:`<p style="margin:8px 0">${m>=0?'已入座，等房主開始…':'座位滿了，開始後你可以觀戰。'}</p>`}
-      <button class="b3" data-nl style="margin-top:10px">離開房間</button></div>`;
-    r.querySelector('[data-nl]').onclick=()=>N.leave();
+      ${H.inviteBtn}<button class="b3" data-nl style="margin-top:10px">離開房間</button></div>`;
+    r.querySelector('[data-nl]').onclick=()=>N.leave();r.querySelector('[data-share]').onclick=()=>H.shareRoom(cfg.game,cfg.title,N.code);
     r.querySelector('[data-ncp]').onclick=()=>{const t=N.code;const ok=()=>H.toast('已複製房號 '+t+'，貼給朋友');
       try{navigator.clipboard.writeText(t).then(ok,()=>H.toast('房號是 '+t))}catch(e){H.toast('房號是 '+t)}};
     if(N.isHost){cfg.optsBind&&cfg.optsBind(r.querySelector('#ntOpt'),N);
@@ -226,7 +253,9 @@ H.netTable=function(cfg){
   N.toLobby=()=>{N.token++;N.seats=N.seats.map(s=>s.k==='b'||s.k==='o'?{k:'o'}:s);N.st='lobby';N.gs=null;N.res=null;N.pd=null;if(N.waiter){clearTimeout(N.waiter.tm);N.waiter=null}if(N.multi){clearTimeout(N.multi.tm);N.multi=null}N.publish()};
   function cleanup(){N.token++;if(N.waiter){clearTimeout(N.waiter.tm);N.waiter=null}if(N.multi){clearTimeout(N.multi.tm);N.multi=null}try{N.R&&N.R.leave()}catch(e){}try{N.unsub&&N.unsub()}catch(e){}
     readyBadge(null);try{N.room&&N.room.presence({tbl:null})}catch(e){}Object.assign(N,{R:null,isHost:false,S:null,seat:-1,code:'',lastS:null,answered:null,...FRESH})}
-  N.leave=(silent)=>{cleanup();if(N.lobbySub){N.lobbySub();N.lobbySub=null}N.on=false;N.mm=false;H.closeModal();if(!silent)cfg.back()};
+  N.leave=async(silent)=>{// 確認視窗開著時可能已經換到下一局，局次變了就用新的金額再問一次
+    if(!silent){const R=N.R;let asked=null;for(let a;(a=quitAmt())&&asked!==(N.S.rid||0);){asked=N.S.rid||0;if(!(await H.askQuit(a,cfg.quitWhy)&&N.R===R))return}}
+    payQuit();cleanup();if(N.lobbySub){N.lobbySub();N.lobbySub=null}N.on=false;N.mm=false;H.closeModal();if(!silent)cfg.back()};
   return N;
 };
 })();

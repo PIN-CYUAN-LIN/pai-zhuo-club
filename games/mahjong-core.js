@@ -91,8 +91,9 @@ function scoreHand(x){
       an++}
     if(an>=5)add('五暗刻',8);else if(an===4)add('四暗刻',5);else if(an===3)add('三暗刻',2);
     const allSeq=sets.every(s=>s.t==='seq');
-    // 平胡要「兩面聽」：胡的那張在自己手上的順子頭或尾，且不是邊張；單吊眼不算
-    const ryanmen=d.head!==x.win&&d.sets.some(q=>q.t==='seq'&&((x.win===q.k&&q.k%9!==6)||(x.win===q.k+2&&q.k%9!==0)));
+    // 平胡要「兩面聽」：胡的那張在自己手上的順子頭或尾，且不是邊張。
+    // 2344 胡 4 看成 23 聽、44 當眼，一樣是兩面聽；真的單吊（例如 2345 胡 5）順子頭尾對不上，自然不算
+    const ryanmen=d.sets.some(q=>q.t==='seq'&&((x.win===q.k&&q.k%9!==6)||(x.win===q.k+2&&q.k%9!==0)));
     if(allSeq&&!hon&&!x.tsumo&&x.waitN>=2&&ryanmen)add('平胡',2);
     const qqr=x.melds.length===5&&x.melds.every(m=>m.t!=='akan')&&!x.tsumo;
     if(qqr)add('全求人',2);

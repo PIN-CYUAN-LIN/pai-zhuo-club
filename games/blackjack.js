@@ -146,6 +146,7 @@ let NET=null;
 const enc=c=>c?{r:c.r,s:c.s}:null;
 function netTable(){return H.netTable({game:'blackjack',title:'二十一點',seats:5,seatLabels:['1','2','3','4','5'],noBots:true,botNames:[],
   defaultOpt:{max:5000},stake:v=>typeof v==='number'?v:null,lim:(o,bet)=>({lose:8*bet,win:8*bet}), // 最多分成 4 手、每手加倍
+  quit:(g,N)=>g.ph==='bet'?(N.betting()?N.bet:0):Math.min(((g.sp[N.seat]||{}).hands||[]).reduce((a,h)=>a+h.bet,0),(N.bet||0)*(1+(N.more||0))),quitWhy:'這局的下注算輸',
   root:()=>root,
   optsHTML:(o,host)=>host?`<p class="mut" style="margin:0 0 6px;font-size:14px">每手下注上限</p><div class="seg">${[1000,5000,20000,100000].map(u=>`<button data-u="${u}" class="${o.max===u?'on':''}">${H.fmt(u)}</button>`).join('')}</div><p class="mut" style="font-size:13px;margin:8px 0 0">空位不補電腦，朋友中途進來，下一局就能上桌。</p>`:`<p class="mut" style="margin:0;font-size:14px">每手下注上限 ${H.fmt(o.max)}</p>`,
   optsBind:(el,N)=>{el.onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;N.opt.max=+b.dataset.u;N.publish()}},
@@ -226,9 +227,9 @@ function netClick(b){const N=NET,a=b.dataset.n;
   if(a==='leave'){N.leave();return}
   if(a==='next'){if(N.S&&N.S.res){N.acked=N.S.res.id;N.ack(N.S.res.id);netRender(N.S,N)}return}
   if(!N.myTurn())return;
-  if(a==='bet'){if(!H.needChips(st.bet))return;N.act(st.bet)}else if(a==='skip')N.act(0);
+  if(a==='bet'){if(!H.needChips(st.bet))return;N.more=0;N.act(st.bet)}else if(a==='skip')N.act(0);
   else{const hs=N.S.gs.sp[N.seat].hands,cost=a==='dbl'||a==='split'?hs[N.S.pd.p.h].bet:0;
-    if(cost&&!H.needChips(hs.reduce((x,h)=>x+h.bet,0)+cost))return;N.act(a)}
+    if(cost&&!H.needChips(hs.reduce((x,h)=>x+h.bet,0)+cost))return;if(cost)N.more=(N.more||0)+1;N.act(a)}
   H.sfx(a==='bet'||a==='dbl'||a==='split'?'chip':'card');netRender(N.S,N)}
 H.register({id:'blackjack',name:'二十一點',sub:'跟莊家比誰接近 21',felt:['#2f5446','#1f3a30'],
   art:`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;--cw:36px"><span style="display:flex">${H.card({r:14,s:3})}<span style="margin-left:-14px">${H.card({r:13,s:2})}</span></span></div>`,
@@ -242,6 +243,7 @@ H.register({id:'blackjack',name:'二十一點',sub:'跟莊家比誰接近 21',fe
     render()},
   key(e){const k=e.key.toLowerCase(),c=s=>{const b=root.querySelector(s);if(b&&!b.disabled){b.click();return true}};
     if(k===' '||k==='enter')return c('#deal')||c('[data-a=stand]');if(k==='h')return c('[data-a=hit]');if(k==='s')return c('[data-a=stand]');if(k==='d')return c('[data-a=dbl]');if(k==='p')return c('[data-a=split]');if(k==='r')return c('[data-a=sur]')},
+  online(){NET.open()},
   unmount(){alive=false;if(NET&&NET.on)NET.leave(true);
     // 中途離開：還沒結束的手牌照「停牌」結算
     if(st.phase==='play'||st.phase==='dealer'){st.rid=(st.rid||0)+1;

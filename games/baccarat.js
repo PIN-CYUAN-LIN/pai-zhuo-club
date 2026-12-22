@@ -122,7 +122,7 @@ let NET=null;
 const enc=c=>({r:c.r,s:c.s});
 const KEYS=['P','B','T','PP','BP'];
 function netTable(){return H.netTable({game:'baccarat',title:'百家樂',seats:6,seatLabels:['1','2','3','4','5','6'],noBots:true,botNames:[],
-  defaultOpt:{max:5000},stake:v=>v&&sum(v),lim:(o,bet)=>({lose:bet,win:12*bet}),root:()=>root,
+  defaultOpt:{max:5000},stake:v=>v&&sum(v),lim:(o,bet)=>({lose:bet,win:12*bet}),quit:(g,N)=>g.ph==='bet'?(N.betting()?N.bet:0):sum(g.bets[N.seat]||{}),quitWhy:'這局的下注算輸',root:()=>root,
   optsHTML:(o,host)=>host?`<p class="mut" style="margin:0 0 6px;font-size:14px">每局下注上限</p><div class="seg">${[1000,5000,20000,100000].map(u=>`<button data-u="${u}" class="${o.max===u?'on':''}">${H.fmt(u)}</button>`).join('')}</div><p class="mut" style="font-size:13px;margin:8px 0 0">空位不補電腦，朋友中途進來，下一局就能下注。</p>`:`<p class="mut" style="margin:0;font-size:14px">每局下注上限 ${H.fmt(o.max)}</p>`,
   optsBind:(el,N)=>{el.onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;N.opt.max=+b.dataset.u;N.publish()}},
   start:netHost,render:netRender,back:()=>{st.p=[];st.b=[];st.res=null;render()}})}
@@ -204,6 +204,7 @@ H.register({id:'baccarat',name:'百家樂',sub:'押莊押閒，看路下注',fel
       else if(b.id==='re'){if(sum(st.last)>Math.max(0,H.wallet.get())){H.needChips(sum(st.last));return}st.bets={...st.last};st.hist=Object.entries(st.last).map(([k,v])=>[k,v]);render()}
       else if(b.id==='go')deal()};
     render()},
+  online(){NET.open()},
   unmount(){alive=false;if(NET&&NET.on)NET.leave(true);settle();st.p=[];st.b=[];st.res=null;busy=false;save()}
 });
 })();

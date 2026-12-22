@@ -411,7 +411,7 @@ function settings(){const o=G.opt;
 }
 const TT=[['莊家',1],['連莊（連 n 拉 n）','2n'],['門清',1],['自摸',1],['門清一摸三（設定可改）',3],['圈風刻、門風刻','各 1'],['三元牌刻','各 1'],['獨聽',1],['槓上開花',1],['海底撈月',1],['河底撈魚',1],['搶槓',1],['平胡',2],['全求人',2],['三暗刻',2],['碰碰胡',4],['混一色',4],['小三元',4],['四暗刻',5],['清一色',8],['大三元',8],['小四喜',8],['五暗刻',8],['大四喜',16],['字一色',16],['天胡、地胡',16]];
 function rules(){Hb.modal(`<h3>規則與台數</h3><p>台灣十六張、不用花牌，共 136 張。五組加一對眼就胡。吃只能吃上家；同一張牌多家能胡，照順序最近的截胡。牌牆留 16 張，每槓多留一張，流局莊家連莊。</p>
-  <p>胡家拿「底＋台數×每台」。放槍只有放槍的人付，自摸三家付。莊家相關另加莊 1 台，連莊再加連 n 拉 n。每局你的輸贏直接進出右上角籌碼。單人一局出過牌後中途離開，算你放槍一次（底＋5 台）。</p>
+  <p>胡家拿「底＋台數×每台」。放槍只有放槍的人付，自摸三家付。莊家相關另加莊 1 台，連莊再加連 n 拉 n。每局你的輸贏直接進出右上角籌碼。出過牌後中途離開，算你放槍一次（底＋5 台），單人、連線都一樣。</p>
   <table class="mj-rows">${TT.map(([a,b])=>`<tr><td>${a}</td><td>${b} 台</td></tr>`).join('')}</table><div class="btnrow"><button class="btn b2 full" data-close>知道了</button></div>`)}
 let gen=0;
 async function loop(){const my=++gen;running=true;
@@ -450,6 +450,8 @@ function mjTables(){return(NET.room.peers()||[]).filter(p=>!p.sameTab&&p.presenc
 function mjTablesHTML(tables){return tables.length?`<h4 style="margin:14px 0 6px">現在開著的桌</h4>${tables.map(t=>`<button class="b3" data-code="${esc(t.c)}" style="width:100%;text-align:left;margin-bottom:6px">房號 <b>${esc(t.c)}</b>　${esc(clip(t.nm))} 開的　${+t.n||1}/4 人${t.s==='play'?'（打牌中，可觀戰）':''}</button>`).join('')}`:''}
 function mjTablesOnly(){const box=root.querySelector('#olTables');if(!box)return;box.innerHTML=mjTablesHTML(mjTables());box.querySelectorAll('[data-code]').forEach(b=>b.onclick=()=>{const v=clip(root.querySelector('#olNick').value.trim());try{localStorage.setItem('club.nick',v)}catch(e){}joinRoom(v,b.dataset.code)})}
 function renderEntry(){
+  const iv=Hb.takeInvite('mahjong');if(iv){const n=nick();if(n){joinRoom(clip(n),iv);return}
+    NET.phase='invite';Hb.inviteAsk(root,'mahjong','麻將',iv,v=>joinRoom(v,iv),()=>{NET.phase='entry';renderEntry()});return}
   const keepN=root.querySelector('#olNick'),keepC=root.querySelector('#olCode');const vN=keepN?keepN.value:nick(),vC=keepC?keepC.value:'';
   const tables=(NET.room.peers()||[]).filter(p=>!p.sameTab&&p.presence&&p.presence.mjt&&/^\d{4}$/.test(String(p.presence.mjt.c))).map(p=>p.presence.mjt);
   root.innerHTML=`<div class="panel"><h3 style="font:900 22px 'Noto Serif TC',serif;margin:0 0 4px">麻將連線對戰</h3>
@@ -461,7 +463,7 @@ function renderEntry(){
     <div style="display:flex;gap:8px;margin-top:10px"><input id="olCode" inputmode="numeric" maxlength="4" value="${esc(vC)}" placeholder="四位數房號" style="flex:1;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px"><button class="btn b2" id="olJoin">加入</button></div>
     <div id="olTables">${mjTablesHTML(tables)}</div>
     <button class="b3" id="olBack" style="margin-top:12px">回到單人</button>
-    <p class="mut" style="font-size:12px;margin:10px 0 0">把網址和房號傳給朋友，打開網址、登入後輸入房號就能進來。</p></div>`;
+    <p class="mut" style="font-size:12px;margin:10px 0 0">開房後按「邀請朋友」傳連結，朋友點開、登入就直接入座。</p></div>`;
   const nk=()=>{const raw=root.querySelector('#olNick').value.trim();if(!raw)return '';const v=clip(raw);try{localStorage.setItem('club.nick',v)}catch(e){}return v};
   root.querySelector('#olMatch').onclick=()=>{const n=nk();if(!n){Hb.toast('先填暱稱');return}match(n)};
   root.querySelector('#olHost').onclick=()=>{const n=nk();if(!n){Hb.toast('先填暱稱');return}hostRoom(n)};
@@ -507,7 +509,7 @@ function hostPeers(ch){
 }
 function snap(){
   const G2=NET.G,H2=NET.H;
-  return{v:1,rn:NET.rn,st:NET.st,mm:NET.mm?1:undefined,go:NET.mm&&NET.goAt?Math.max(0,NET.goAt-Date.now()):undefined,seats:NET.seats.map(s=>({k:s.k,nm:s.k==='o'?'':s.nm,peer:s.k==='p'?s.peer:undefined})),opt:NET.opt,
+  return{v:1,rn:NET.rn,rid:NET.rid,st:NET.st,mm:NET.mm?1:undefined,go:NET.mm&&NET.goAt?Math.max(0,NET.goAt-Date.now()):undefined,seats:NET.seats.map(s=>({k:s.k,nm:s.k==='o'?'':s.nm,peer:s.k==='p'?s.peer:undefined})),opt:NET.opt,
     g:G2?{r:G2.round,h:G2.hand,d:G2.dealer,l:G2.lian,sc:G2.scores,hp:G2.handsPlayed}:null,
     h:H2?{P:H2.P.map(p=>({h:enc(p.hand),d:enc(p.discards),m:p.melds.map(m=>[m.t,enc(m.tiles)])})),wl:H2.wall.length,rs:H2.reserve,last:H2.last?[H2.last.k,H2.last.from]:null}:null,
     ev:NET.ev,th:NET.th,pd:NET.pd?{...NET.pd,rem:Math.max(0,NET.pd.until-Date.now())}:null,res:NET.res};
@@ -620,9 +622,9 @@ function applyS(S){
   render();
   // 一局結束
   if(S.st==='end'&&S.res&&NET.resSeen!==S.res.id){NET.resSeen=S.res.id;const r=S.res;U.reveal=true;render();
-    const key='club.mjnet.'+NET.code+'.'+(S.rn||'')+'.'+r.id;let done=false;try{done=!!sessionStorage.getItem(key);sessionStorage.setItem(key,'1')}catch(e){}
+    const key=mjKey(S,r.id);let done=false;try{done=!!sessionStorage.getItem(key);sessionStorage.setItem(key,'1')}catch(e){}
     // 房主送來的輸贏超過這桌可能的金額就截掉；配對桌一律用標準底台算
-    const top=(v,mx,d)=>NET.mm?d:Math.min(+v>0?+v:d,mx),L=NET.lockOpt,worst=top(L.base,300,DEF.base)+200*top(L.per,100,DEF.per),got=m>=0&&!done?Hb.fairLoss(NET,Hb.clampPay(r.pay[m],{lose:worst,win:3*worst})):0;
+    const L=NET.lockOpt,worst=top(L.base,300,DEF.base)+200*top(L.per,100,DEF.per),got=m>=0&&!done?Hb.fairLoss(NET,Hb.clampPay(r.pay[m],{lose:worst,win:3*worst})):0;
     if(!done&&got)Hb.wallet.add(got,'mahjong',`連線 ${NET.code}`);if(m>=0&&!done)Hb.played&&Hb.played('mahjong',got);
     const view={type:r.ty==='win'?'win':'draw',pay:[0,1,2,3].map(j=>r.pay[rot(j)])};
     if(r.ty==='win'){const w=back(r.w);Object.assign(view,{winner:w,loser:r.l!=null?back(r.l):null,tsumo:r.ts,tile:r.tile,tai:r.tai,items:r.items,dealerTai:r.dt});
@@ -647,8 +649,8 @@ function renderLobby(S){
       <div class="seg" id="olRd" style="margin-top:6px">${[[1,'一圈'],[2,'兩圈'],[4,'四圈']].map(([v,l])=>`<button data-v="${v}" class="${S.opt.rounds===v?'on':''}">${l}</button>`).join('')}</div>
       <button class="btn b1" id="olStart" style="width:100%;margin-top:12px">開始（${S.seats.filter(s=>s.k==='h'||s.k==='p').length} 人＋電腦）</button>`
       :`<p style="margin:8px 0">${m>=0?'已入座，等房主開始…':'座位滿了，開始後你可以觀戰。'}</p>`}
-    <button class="b3" id="olLeave" style="margin-top:10px">離開房間</button></div>`;
-  root.querySelector('#olLeave').onclick=()=>leaveOnline();
+    ${Hb.inviteBtn}<button class="b3" id="olLeave" style="margin-top:10px">離開房間</button></div>`;
+  root.querySelector('#olLeave').onclick=()=>leaveOnline();root.querySelector('[data-share]').onclick=()=>Hb.shareRoom('mahjong','麻將',NET.code);
   if(NET.isHost){
     root.querySelector('#olStake').onclick=e=>{const b=e.target.closest('button');if(!b)return;NET.opt.base=+b.dataset.a;NET.opt.per=+b.dataset.b;publish()};
     root.querySelector('#olRd').onclick=e=>{const b=e.target.closest('button');if(!b)return;NET.opt.rounds=+b.dataset.v;publish()};
@@ -660,7 +662,17 @@ function showFinalNet(){const rank=[0,1,2,3].sort((a,b)=>G.scores[b]-G.scores[a]
     <div class="btnrow">${NET.isHost?'<button class="btn b2" id="olAgain">再來一將</button>':''}<button class="b3 ${NET.isHost?'':'full'}" id="olOut">離開房間</button></div>`,b=>{
     if(b.id==='olAgain'){Hb.closeModal();NET.overSeen=false;NET.seats=NET.seats.map(s=>s.left?{k:'o'}:s.k==='b'?{k:'o'}:s);NET.st='lobby';NET.G=null;publish()}
     if(b.id==='olOut'){Hb.closeModal();leaveOnline()}});m.dataset.lock=1}
-function leaveOnline(silent){
+// 連線打到一半離開：跟單人局一樣，出過牌（或吃碰槓過）就算放槍一次（底＋5 台）
+const top=(v,mx,d)=>NET.mm?d:Math.min(+v>0?+v:d,mx);
+const mjKey=(S,id)=>'club.mjnet.'+NET.code+'.'+(S.rn||'')+'.'+id;
+function quitAmt(){const S=NET.S,L=NET.lockOpt;if(!NET.R||!S||NET.seat<0||S.st!=='play'||!S.h||!L)return 0;
+  try{if(S.rid!=null&&sessionStorage.getItem(mjKey(S,S.rid+1)))return 0}catch(e){}
+  const p=S.h.P[NET.seat];return p&&p.d.length+p.m.length>0?top(L.base,300,DEF.base)+5*top(L.per,100,DEF.per):0}
+function payQuit(){const a=quitAmt(),S=NET.S;if(!a)return;try{if(S.rid!=null)sessionStorage.setItem(mjKey(S,S.rid+1),'1')}catch(e){}
+  Hb.wallet.add(-a,'mahjong','連線中途離開');Hb.played&&Hb.played('mahjong',-a);Hb.toast(`中途離開，算放槍 ${Hb.fmt(a)}`)}
+async function leaveOnline(silent){
+  if(!silent){const R=NET.R;let asked=null;for(let a;(a=quitAmt())&&asked!==(NET.S.rid||0);){asked=NET.S.rid||0;if(!(await Hb.askQuit(a,'算你放槍一次（底＋5 台）')&&NET.R===R))return}}
+  payQuit();
   if(NET.isHost&&NET.waiter){clearTimeout(NET.waiter.tm);NET.waiter=null}
   gen++;try{NET.R&&NET.R.leave()}catch(e){}try{NET.unsub&&NET.unsub()}catch(e){}
   try{NET.room&&NET.room.presence({mjt:null})}catch(e){}if(NET.lobbySub){try{NET.lobbySub()}catch(e){}NET.lobbySub=null}
@@ -674,7 +686,8 @@ Hb.register({id:'mahjong',name:'台灣麻將',sub:'十六張無花，對電腦�
   art:`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:3px" class="g-mahjong">${[0,1,2].map(k=>T(k)).join('')}<span style="width:6px"></span>${T(31)}${T(31)}</div>`,
   mount(el){root=el;alive=true;NET.on=false;setTimeout(()=>{try{if(innerWidth<600&&innerHeight>innerWidth&&!localStorage.getItem('club.mj.tip')){localStorage.setItem('club.mj.tip','1');Hb.toast('小提示：手機橫放，牌會大很多')}}catch(e){}},1500);PN=['你','阿明','美玲','老王'];
     const g=Hb.store(KEY);G=g&&g.scores?{...g,opt:{...DEF,...g.opt}}:newGame();Object.assign(U,{pending:null,sel:null,cur:null,think:null,lastLive:false});H=null;
-    shell();render();if(!g)rules();loop()},
+    shell();render();if(!g&&!Hb.invite)rules();loop()},
+  online(){onlineEntry()},
   unmount(){
     // 單人一局打到一半離開：算你放槍一次（底＋5 台），避免爛牌直接重開
     if(midHand()){const amt=G.opt.base+5*G.opt.per;Hb.wallet.add(-amt,'mahjong','中途離開');Hb.played&&Hb.played('mahjong',-amt);Hb.toast(`中途離開，算放槍 ${Hb.fmt(amt)}`)}

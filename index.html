@@ -467,7 +467,7 @@ body::before{background:var(--fiber),radial-gradient(110% 80% at 50% 25%,transpa
 @media(max-width:430px){.logo{font-size:18px!important}.logo::before{width:24px!important;height:24px!important}}
 .logo{gap:8px}.logo::before{content:'';width:28px;height:28px;border-radius:8px;background:url(img/favicon.png) center/cover;box-shadow:0 0 0 1px rgba(240,205,140,.5),0 2px 4px rgba(0,0,0,.5);flex:none}
 </style>
-<link rel="stylesheet" href="theme-v7.css?v=20261222190501">
+<link rel="stylesheet" href="theme-v7.css?v=20261222193016">
 <main id="view" class="page"></main>
 
 <div class="modal" id="addM"><div class="sheet" id="addS"></div></div>
@@ -486,7 +486,7 @@ window.FIREBASE_CONFIG = {
   appId: "1:1072106558756:web:734359a7cdfab686714fb1"
 };
 </script>
-<script src="games/claude-shim.js?v=20261222190501"></script>
+<script src="games/claude-shim.js?v=20261222193016"></script>
 <script>
 {
 // ===== 錢包與大廳 =====
@@ -647,6 +647,7 @@ const growth=(c,i)=>i>0?(c-i)/i:0;
 const CL={db:null,uid:null,ready:false,tm:null,decided:false,acct:'local'};
 (async()=>{await new Promise(r=>setTimeout(r,0));try{if(!window.claude||!window.claude.use)return;const [db,user,ac]=await Promise.all([window.claude.use('db'),window.claude.use('user'),window.claude.use('account')]);
   if(!db||!user)return;const uid=await user.id();if(!uid)return;CL.db=db;CL.uid=uid;CL.ready=true;CL.ac=ac;CL.google=!!(ac&&ac.google());if(CL.google)setLogin('google');else if(logged()==='google')setLogin(null);startAcct();
+  loadDue();
   // 記著登入過、但登入其實已經失效：已經進遊戲的也要退回登入頁
   if(cur?!logged():location.hash!=='#rank')route();if(location.hash==='#rank')route()}catch(e){}})();
 // ---- 帳號進度：錢包、紀錄、各遊戲的存檔都跟著雲端帳號走（訪客是 Firebase 匿名帳號、綁在這個瀏覽器；登入後綁 Google） ----
@@ -687,7 +688,7 @@ const ask=(h,p,ok)=>new Promise(r=>{let done=false;const fin=v=>{if(!done){done=
   const iv=setInterval(()=>{if(!m.classList.contains('on'))fin(false)},300)});
 // 換帳號：這台裝置上的牌局和籌碼是前一個帳號的，清掉再重新載入，只留裝置偏好
 function resetLocal(as){setLogin(as||null);CL.hold=true;clearTimeout(CL.atm);clearTimeout(CL.tm);const keep=['club.mute','club.bgm','club.theme','club.pace'];
-  try{for(const k of Object.keys(localStorage))if(k.startsWith('club.')&&!keep.includes(k))localStorage.removeItem(k)}catch(e){}location.hash='home';location.reload()}
+  try{for(const k of Object.keys(localStorage))if(k.startsWith('club.')&&!keep.includes(k))localStorage.removeItem(k)}catch(e){}const iv=Hub.invite;location.hash=iv?iv.g+'/'+iv.c:'home';location.reload()}
 async function signIn(){
   if(!CL.ac){toast('連不上雲端，等一下再試');return false}
   if(INAPP){const line=/\bLine\//i.test(navigator.userAgent);
@@ -705,7 +706,7 @@ async function signIn(){
 async function signOut(){if(!await ask('登出？','進度會留在你的 Google 帳號，下次登入就回來。這台裝置要重新登入才能玩。','登出'))return;
   try{await CL.db.doc('data/users/'+CL.uid+'/state').set({S,store:localPack(),t:S.t||Date.now(),dev:DEV})}catch(e){toast('進度還沒備份成功，先不登出，確認網路後再試');return}
   CL.hold=true;try{await CL.ac.signOut()}catch(e){CL.hold=false;toast('登出失敗，等一下再試');return}resetLocal()}
-function refreshPage(){if(!cur)route()}
+function refreshPage(){loadDue();if(!cur)route()}
 async function guestIn(b){if(b)b.disabled=true;for(let i=0;i<20&&!(CL.ready&&CL.decided);i++)await sleep(500);
   if(!CL.ready){if(b)b.disabled=false;toast('連不上伺服器，確認網路後再試');return}
   setLogin('guest');if(pristine()){setStart(START_G);S.gs=1;save();showWallet()}pushAcct(true);cloudSync(true);$('addM').classList.remove('on');toast('已用訪客登入');refreshPage()}
@@ -716,6 +717,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-gin],[data
 // ---- 每日籌碼：一天一次，台灣時間午夜換日 ----
 const DAILY={google:10000,guest:2000},DAY=86400000,TW=28800000;
 const twDay=t=>(t+TW)-(t+TW)%DAY;
+// 今天還能領多少：沒領過是全額；今天先用訪客領過、後來改 Google，可以補差額
+function dueOf(g,now){const who=logged();if(!who)return 0;const got=g&&g.d>=twDay(now);return !got?DAILY[who]:who==='google'&&g.a===DAILY.guest?DAILY.google-DAILY.guest:0}
+// 提醒：大廳一張卡片，加上右上角「＋」的紅點。領取紀錄讀一次就好，之後用時間算，過了午夜會自己亮
+function paintDue(){const a=CL.gd?dueOf(CL.gd.g,Date.now()+CL.gd.off):0,b=$('addBtn'),h=$('dueC');b.classList.toggle('due',a>0);b.setAttribute('aria-label',a?`今天有 ${fmt(a)} 籌碼可以領`:'每日籌碼');
+  if(h){h.hidden=!a;h.querySelector('b').textContent=fmt(a)}}
+function gotGrant(g,now){CL.gd={g,off:now-Date.now()};paintDue()}
+async function loadDue(){if(!CL.ac||!logged()||CL.gd||CL.gdL){paintDue();return}CL.gdL=true;try{const [g,now]=await Promise.all([CL.ac.grant(),CL.ac.now()]);gotGrant(g,now)}catch(e){}CL.gdL=false}
+setInterval(paintDue,30000);
 async function addSheet(){const m=$('addM'),el=$('addS');m.classList.add('on');
   const head='<h3>每日籌碼</h3>',foot='<div class="btnrow"><button class="b3 full" data-close>關閉</button></div>';
   const note=`<p class="mut" style="margin:10px 0 0;font-size:13px">籌碼是虛擬的，所有遊戲共用。領的籌碼會算進「累計投入」，排行榜的成長率用它當分母。</p>`;
@@ -724,13 +733,11 @@ async function addSheet(){const m=$('addM'),el=$('addS');m.classList.add('on');
   if(!who){el.innerHTML=head+`<p>登入後每天可以領一次籌碼：Google 登入 <b>${fmt(DAILY.google)}</b>，訪客登入 <b>${fmt(DAILY.guest)}</b>。</p>${loginBtns()}`+note+foot;return}
   const up=who==='guest'?`<p style="margin:14px 0 8px;font-size:14px">改用 Google 登入，每天可以領 <b>${fmt(DAILY.google)}</b>，換手機也能接著玩，現在的進度會留著。</p>${gBtn}`:'';
   el.innerHTML=head+'<p class="mut">讀取中…</p>'+foot;
-  try{const [g,now]=await Promise.all([CL.ac.grant(),CL.ac.now()]);const got=g&&g.d>=twDay(now);
-    // 當天先用訪客領過、後來改 Google 登入：補差額
-    const top=got&&who==='google'&&g.a===DAILY.guest,amt=DAILY[who]-(top?DAILY.guest:0);
-    if(got&&!top){const left=twDay(now)+DAY-TW-now,h=Math.floor(left/3600000),mi=Math.ceil(left%3600000/60000);
+  try{const [g,now]=await Promise.all([CL.ac.grant(),CL.ac.now()]);gotGrant(g,now);const amt=dueOf(g,now),top=amt>0&&amt<DAILY[who];
+    if(!amt){const left=twDay(now)+DAY-TW-now,h=Math.floor(left/3600000),mi=Math.ceil(left%3600000/60000);
       el.innerHTML=head+`<p>今天領過了。再過 <b>${h?h+' 小時 ':''}${mi} 分</b>（台灣時間午夜）可以再領。</p>`+up+note+foot;return}
     el.innerHTML=head+`<p>${top?`你今天用訪客領過 ${fmt(DAILY.guest)}，現在可以補領差額 <b>${fmt(amt)}</b>。`:`今天的 <b>${fmt(amt)}</b> 籌碼還沒領，一天一次，沒領不會累積。`}</p><button class="btn b1" id="claimGo" style="width:100%">領取 ${fmt(amt)}</button>`+up+note+foot;
-    $('claimGo').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const now=await CL.ac.now();await CL.ac.claim(twDay(now),((g&&g.n)||0)+1,DAILY[who]);
+    $('claimGo').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const now=await CL.ac.now();const ng={d:twDay(now),n:((g&&g.n)||0)+1,a:DAILY[who]};await CL.ac.claim(ng.d,ng.n,ng.a);gotGrant(ng,now);
       wallet.add(amt,'','每日籌碼');pushAcct(true);sfx('chip');toast(`已領取 ${fmt(amt)}`);m.classList.remove('on');if(!cur)route()}catch(err){b.disabled=false;toast('領取失敗，可能今天已經領過');addSheet()}};
   }catch(e){el.innerHTML=head+'<p>讀不到領取紀錄，等一下再試。</p>'+foot}}
 // 安全網：哪裡出錯就跳出提示，而不是按了沒反應
@@ -740,7 +747,7 @@ let lastErr=0;function oops(msg){if(Date.now()-lastErr<4000)return;lastErr=Date.
     if(b.id==='oopsR'){closeModal();route()}else if(b.id==='oopsX'){try{localStorage.removeItem('club.'+id)}catch(e){}closeModal();route()}})}
 window.addEventListener('error',e=>{if(!e.message||e.message==='Script error.')return;oops(e.message)});
 window.addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&r.stack&&/games\/|index/.test(r.stack))oops(r.message||r)});
-window.Hub={register:g=>GAMES.push(g),result,bgm:{get on(){return BGM.on},set:bgmSet},played,betChip,thinkMs,tsec,get pace(){return pace},wallet,toast,sfx,buzz,card,deck,shuffle,sleep,store,modal,closeModal,banner,fmt,sgn,betBar,SUIT,rName,
+window.Hub={register:g=>GAMES.push(g),result,bgm:{get on(){return BGM.on},set:bgmSet},played,betChip,thinkMs,tsec,get pace(){return pace},wallet,toast,sfx,buzz,card,deck,shuffle,sleep,store,modal,closeModal,ask,banner,fmt,sgn,betBar,SUIT,rName,
   get alive(){return cur}};
 
 // ===== 首頁 =====
@@ -750,6 +757,7 @@ function home(){document.body.classList.remove('ingame','wide');updTop(null);
   const v=$('view');
   const gr=growth(S.chips,S.inv);
   v.innerHTML=`<div class="hero hero-img"><div class="hcap"><h1>今天坐哪桌？</h1><p>${GAMES.length} 張桌子 · 都能連線對戰</p><p class="onl"><span data-online="" hidden></span></p></div></div>
+    <button class="due-card" id="dueC" hidden><span>今天的 <b></b> 籌碼還沒領</span><i>領取</i></button>
     <div class="me-card"><div><span class="mut">我的成長率</span><b class="${gr>0?'pos':gr<0?'neg':''}">${(gr>=0?'+':'')+(gr*100).toFixed(1)}%</b><span class="mut">${!logged()&&pristine()?'登入後開始計算':`累計投入 ${fmt(S.inv)} · 打了 ${S.rounds} 局`}</span></div>
       <div class="row" style="flex-wrap:nowrap"><button class="b3" data-go="me">我的紀錄</button><button class="btn b4" data-go="rank">排行榜</button></div></div>
     <div class="grid">${GAMES.map(g=>{const n=S.net[g.id]||0;return `<button class="gc" data-g="${g.id}" style="--f1:${g.felt[0]};--f2:${g.felt[1]}">
@@ -762,7 +770,7 @@ function home(){document.body.classList.remove('ingame','wide');updTop(null);
       <span class="mut" style="font-size:14px">電腦節奏</span><div class="seg" id="paceSeg">${[[0.7,'緊湊'],[1,'標準'],[1.4,'悠閒']].map(([v,l])=>`<button data-p="${v}" class="${pace===v?'on':''}">${l}</button>`).join('')}</div></div>`;
   v.querySelectorAll('.gc').forEach(b=>b.onclick=()=>{location.hash=b.dataset.g});
   v.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.go});
-  Hub.paintOnline&&Hub.paintOnline();
+  Hub.paintOnline&&Hub.paintOnline();$('dueC').onclick=()=>addSheet();loadDue();
   $('paceSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;pace=+b.dataset.p;try{localStorage.setItem('club.pace',pace)}catch(e){}home()};
   $('muteBtn').onclick=()=>{mute=!mute;try{localStorage.setItem('club.mute',mute?'1':'0')}catch(e){}mute?bgmStop():bgmStart();home()};
   $('bgmBtn').onclick=()=>{bgmSet(!BGM.on);home()};
@@ -771,7 +779,10 @@ function home(){document.body.classList.remove('ingame','wide');updTop(null);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let rankUnsub=null;
 function route(){
-  const id=location.hash.slice(1);window.Hub.here&&Hub.here(GAMES.some(x=>x.id===id)?id:null);if(rankUnsub){rankUnsub();rankUnsub=null}
+  const [,id,code]=location.hash.match(/^#([^/]*)(?:\/(\d{4})$)?/)||[,''];
+  // 邀請連結 #遊戲/房號：先記著，登入後進那款遊戲時直接入座
+  if(code&&GAMES.some(x=>x.id===id))Hub.invite={g:id,c:code};else if(Hub.invite&&Hub.invite.g!==id)Hub.invite=null;
+  window.Hub.here&&Hub.here(GAMES.some(x=>x.id===id)?id:null);if(rankUnsub){rankUnsub();rankUnsub=null}
   if(id==='rank'||id==='me'){document.body.classList.remove('wide');updTop(null);if(cur){try{cur.unmount&&cur.unmount()}catch(e){}cur=null}closeModal();window.scrollTo(0,0);subHeader(id==='rank'?'排行榜':'我的紀錄');id==='rank'?rankPage():mePage();return}const g=GAMES.find(x=>x.id===id);
   if(cur){try{cur.unmount&&cur.unmount()}catch(e){}cur=null}
   closeModal();window.scrollTo(0,0);
@@ -779,10 +790,11 @@ function route(){
   if(!logged()){loginPage(g);return}
   subHeader(g.name);document.body.classList.add('ingame');document.body.classList.toggle('wide',ONLINE_GAMES.includes(g.id));updTop(g.id);
   const v=$('view');v.innerHTML='';const root=document.createElement('div');root.className='g-'+g.id;v.appendChild(root);
-  cur=g;g.mount(root);
+  cur=g;g.mount(root);if(Hub.invite&&g.online)g.online();
 }
 function loginPage(g){document.body.classList.remove('ingame','wide');updTop(null);subHeader(g.name);
-  $('view').innerHTML=`<div class="panel lgp">${COVERS.includes(g.id)?`<img src="img/cover-${g.id}.jpg" alt="" onerror="this.remove()">`:''}<h3>登入後開始玩</h3>
+  $('view').innerHTML=`<div class="panel lgp">${COVERS.includes(g.id)?`<img src="img/cover-${g.id}.jpg" alt="" onerror="this.remove()">`:''}<h3>${Hub.invite?`朋友邀你打${g.name}`:'登入後開始玩'}</h3>
+    ${Hub.invite?`<p>房號 <b>${Hub.invite.c}</b>，登入後直接入座。</p>`:''}
     <p class="mut">選一種方式登入，下次打開不用再登一次。</p>${loginBtns()}
     <table class="rk"><thead><tr><th></th><th>Google</th><th>訪客</th></tr></thead><tbody><tr><td>起始籌碼</td><td>${fmt(START)}</td><td>${fmt(START_G)}</td></tr><tr><td>每日籌碼</td><td>${fmt(DAILY.google)}</td><td>${fmt(DAILY.guest)}</td></tr><tr><td>連線對戰、排行榜</td><td>可以</td><td>可以</td></tr><tr><td>換手機接著玩</td><td>可以</td><td>不行</td></tr></tbody></table>
     <p class="mut" style="font-size:13px;margin:10px 0 0">訪客的進度綁在這個瀏覽器，清掉瀏覽器資料就沒了。之後改用 Google 登入，進度會留著。</p></div>`}
@@ -833,16 +845,14 @@ function rankPage(){
 $('addBtn').onclick=()=>addSheet();
 $('addM').addEventListener('click',e=>{const b=e.target.closest('button');if(e.target.id==='addM'||(b&&(b.hasAttribute('data-close')||b.hasAttribute('data-gin')||b.hasAttribute('data-guest'))))$('addM').classList.remove('on')});
 function showHelp(){modal(`<div class="guide"><h3>連線怎麼玩</h3>
-  <p style="margin:0">七款遊戲都能連線同桌，各用各的手機，用 Google 或訪客登入就能玩。按「快速配對」會找線上其他玩家湊一桌；要跟朋友打，就一個人開房當房主，其他人用房號加入。麻將、大老二、德州撲克、橋牌的空位由電腦補；射龍門、百家樂、二十一點是大家一起對莊家，空位就空著。</p>
+  <p style="margin:0">七款遊戲都能連線同桌，各用各的手機，用 Google 或訪客登入就能玩。按「快速配對」會找線上其他玩家湊一桌；要跟朋友打，就一個人開房當房主，把邀請連結傳給其他人。麻將、大老二、德州撲克、橋牌的空位由電腦補；射龍門、百家樂、二十一點是大家一起對莊家，空位就空著。</p>
   <h4><i>★</i>快速配對</h4>
   <ul><li>進想玩的遊戲，按「連線對戰」，填暱稱，再按「快速配對」。</li><li>湊到兩個人就開始倒數，人滿會提早開打。空位由電腦補；對莊家的三款可以中途加入。</li><li>底台、盲注和下注上限用固定的標準設定。大廳會顯示現在有多少人在線上。</li></ul>
-  <h4><i>1</i>把網址傳給朋友</h4>
-  <ol><li>朋友用手機打開同一個網址，用 Google 或訪客登入就好。</li></ol>
-  <h4><i>2</i>房主開房</h4>
-  <ol><li>進想玩的遊戲，按「連線對戰」。</li><li>填暱稱，按「開新房間（跟朋友）」，會拿到一組四位數房號。</li><li>把房號傳給朋友（LINE 就可以）。</li></ol>
-  <h4><i>3</i>朋友加入</h4>
-  <ol><li>進同一個遊戲，按「連線對戰」，填暱稱。</li><li>輸入房號按「加入」，或直接點「現在開著的桌」裡的那一桌。</li><li>入座後等房主開始。座位滿了的人可以觀戰。</li></ol>
-  <h4><i>4</i>開打</h4>
+  <h4><i>1</i>房主開房</h4>
+  <ol><li>進想玩的遊戲，按「連線對戰」。</li><li>填暱稱，按「開新房間（跟朋友）」。</li><li>按「邀請朋友」，把連結傳到 LINE。</li></ol>
+  <h4><i>2</i>朋友加入</h4>
+  <ol><li>點連結，用 Google 或訪客登入，就直接入座。</li><li>也可以自己進同一個遊戲，按「連線對戰」輸入四位數房號。</li><li>入座後等房主開始。座位滿了的人可以觀戰。</li></ol>
+  <h4><i>3</i>開打</h4>
   <ul><li>房主選好底台、盲注、倍率或下注上限後按「開始」，兩個人也能打。對莊家的三款，一個人也能先開，朋友晚點進來下一局就上桌。</li>
     <li>每個人看到的都是自己坐在下面的視角。輪到你時畫面會倒數，時間到由電腦幫你出，不會讓整桌卡住。</li>
     <li>每局結算後，自己的輸贏直接進自己右上角的籌碼。按「準備下一局」，大家都按好（或等一下）就發下一局。</li></ul>
@@ -854,8 +864,9 @@ function showHelp(){modal(`<div class="guide"><h3>連線怎麼玩</h3>
     <tr><td>射龍門</td><td>最多 6 人。全桌看同一組門柱，各自決定射不射、押多少，一起開第三張；每局上桌付底注 10，限時 30 秒</td></tr>
     <tr><td>百家樂</td><td>最多 6 人。大家同時下注、看同一局牌，各自跟莊家結算；連線時不咪牌，限時 25 秒</td></tr>
     <tr><td>二十一點</td><td>最多 5 人。同時下注，再照座位輪流要牌、停牌、加倍、分牌；限時下注 25 秒、每個動作 30 秒</td></tr></table>
-  <h4><i>5</i>中途離開、斷線</h4>
-  <ul><li>玩家離開：麻將、大老二、德州撲克、橋牌改由電腦代打，用同一個暱稱回到同一間房會回到原本的座位；對莊家的三款則是空出座位，還沒做的決定當作停牌或不下注。</li>
+  <h4><i>4</i>中途離開、斷線</h4>
+  <ul><li>打到一半自己離開會扣籌碼：麻將出過牌算放槍一次（底＋5 台）；大老二出過牌照剩牌算；德州算輸已經下的注；橋牌開打後算輸 300 分；射龍門、百家樂、二十一點算輸這局的下注。扣過之後這局就不再算你的輸贏。斷線、關掉網頁不扣。</li>
+    <li>玩家離開：麻將、大老二、德州撲克、橋牌改由電腦代打，用同一個暱稱回到同一間房會回到原本的座位；對莊家的三款則是空出座位，還沒做的決定當作停牌或不下注。</li>
     <li>房主離開：牌局在房主的手機上跑，房主關掉頁面這桌就結束。已經結算的輸贏不會受影響。</li></ul>
   <h4><i>?</i>常見問題</h4>
   <ul><li><b>按「連線對戰」顯示沒辦法連線</b>：連不上連線伺服器。確認網路正常後重新整理；學校或公司網路擋住時換手機網路試試。</li>
@@ -898,15 +909,15 @@ document.addEventListener('visibilitychange',checkVer);window.addEventListener('
 window.Hub.needChips=(n)=>{if(S.chips>=n)return true;toast('籌碼不夠');addSheet();return false};
 }
 </script>
-<script src="games/t3d.js?v=20261222190501"></script>
-<script src="games/net.js?v=20261222190501"></script>
-<script src="games/dragon.js?v=20261222190501"></script>
-<script src="games/mahjong-core.js?v=20261222190501"></script>
-<script src="games/mahjong.js?v=20261222190501"></script>
-<script src="games/baccarat.js?v=20261222190501"></script>
-<script src="games/blackjack.js?v=20261222190501"></script>
-<script src="games/holdem.js?v=20261222190501"></script>
-<script src="games/bigtwo.js?v=20261222190501"></script>
-<script src="games/bridge.js?v=20261222190501"></script>
+<script src="games/t3d.js?v=20261222193016"></script>
+<script src="games/net.js?v=20261222193016"></script>
+<script src="games/dragon.js?v=20261222193016"></script>
+<script src="games/mahjong-core.js?v=20261222193016"></script>
+<script src="games/mahjong.js?v=20261222193016"></script>
+<script src="games/baccarat.js?v=20261222193016"></script>
+<script src="games/blackjack.js?v=20261222193016"></script>
+<script src="games/holdem.js?v=20261222193016"></script>
+<script src="games/bigtwo.js?v=20261222193016"></script>
+<script src="games/bridge.js?v=20261222193016"></script>
 </body>
 </html>
