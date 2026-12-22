@@ -40,13 +40,46 @@ function strategy(h,up){
   if(t>=17)return'停牌';if(t>=13)return u<=6?'停牌':'要牌';if(t===12)return u>=4&&u<=6?'停牌':'要牌';
   if(t===11)return canD?'加倍':'要牌';if(t===10)return u<=9&&canD?'加倍':'要牌';if(t===9)return u>=3&&u<=6&&canD?'加倍':'要牌';return'要牌';
 }
-function bustLine(h){const pool=st.shoe.concat(st.dealer[1]?[st.dealer[1]]:[]);const t=total(h.cards);
+// ---- 伺服器發牌（Gem.on）：每一步都問伺服器，莊家底牌到最後才拿得到 ----
+const srv=()=>window.Gem&&Gem.on,most=()=>srv()&&Gem.me?Math.min(Gem.me.tables.blackjack.max,H.wallet.get()):H.wallet.get();
+const HOLE={r:2,s:0,hole:1}; // 蓋著的底牌先用假牌佔位，畫面一律畫牌背
+const ready2=()=>!(NET&&NET.on)&&!root.querySelector('.gemw');
+const handsOf=r=>r.hands.map(h=>({cards:h.c,bet:h.bet,split:h.split,splitAces:h.sa,done:h.done}));
+async function boot(){const my=st;Gem.gate(root,'',boot);const err=await Gem.ready();if(!alive||st!==my||(NET&&NET.on))return;if(err){Gem.gate(root,err,boot);return}
+  const r=Gem.me.rounds.blackjack;busy=false;st.msg='';st.ann='';if(r){st.sid=r.id;st.bust=r.bust;st.cur=r.cur;st.hands=handsOf(r);st.dealer=[r.dl[0],{...HOLE}];st.phase='play';H.toast('接著打上次那局')}else{st.hands=[];st.dealer=[];st.phase='bet'}render()}
+async function call(name,a){const my=st;busy=true;render();try{const r=await Gem.table(name,{game:'blackjack',...a});if(alive&&st===my)return r;
+    if(r.done){H.wallet.add(r.net+(a.rec||0),'blackjack','離開後結算',{done:1});H.played('blackjack',r.net)}Gem.release();return null}
+  catch(e){if(alive&&st===my){busy=false;H.toast(e.message);['net','server','gone','open'].includes(e.code)?boot():render()}return null}}
+const stake=()=>st.hands.reduce((a,h)=>a+h.bet,0);
+async function srvDeal(){const r=await call('deal',{bet:st.bet,rec:0});if(!r)return;H.wallet.add(-st.bet,'blackjack','下注',Gem.opt(true));
+  const R=r.round,c=R.hands[0].c,dl=[R.dl[0],R.dl[1]||{...HOLE}];st.over=r.done?r:null;if(!r.done)Gem.release();
+  st.sid=R.id;st.bust=R.bust;st.hands=[{cards:[],bet:st.bet}];st.dealer=[];st.cur=0;st.phase='play';st.msg='';st.ann='';
+  const rid=st.rid=(st.rid||0)+1,ok=()=>alive&&st.rid===rid&&st.phase==='play';
+  for(const [arr,x] of [[st.hands[0].cards,c[0]],[st.dealer,dl[0]],[st.hands[0].cards,c[1]],[st.dealer,dl[1]]]){x._n=1;arr.push(x);H.sfx('card');render();await H.sleep(300);if(!ok())return}
+  if(r.done)srvFinish();else{busy=false;render()}}
+async function srvAct(a){const h=st.hands[st.cur],pay=a==='dbl'||a==='split'?h.bet:0;if(pay&&!H.needChips(pay))return;
+  const r=await call('play',{round:st.sid,a,rec:stake()});if(!r)return;const R=r.round;if(pay)H.wallet.add(-pay,'blackjack',a==='dbl'?'加倍':'分牌',Gem.opt(true));
+  st.over=r.done?r:null;if(!r.done)Gem.release();
+  const rid=st.rid=(st.rid||0)+1,ok=()=>alive&&st.rid===rid&&(st.phase==='play'||st.phase==='dealer');
+  const had=new Set(st.hands.flatMap(x=>x.cards.map(c=>c.r+'.'+c.s))),next=handsOf(R);if(next.length===st.hands.length)next.forEach((x,i)=>x.cards.forEach((c,j)=>{if(j>=st.hands[i].cards.length)c._n=1}));else next.forEach(x=>x.cards.forEach(c=>{if(!had.has(c.r+'.'+c.s))c._n=1}));
+  st.hands=next;st.bust=R.bust;st.cur=r.done?Math.max(0,next.length-1):R.cur;H.sfx(pay?'chip':'card');
+  if(!r.done){busy=false;render();return}
+  if(a==='sur'){st.dealer=R.dl;srvFinish();return}
+  render();await H.sleep(a==='stand'?0:450);if(!ok())return;
+  st.phase='dealer';st.dealer=[R.dl[0],R.dl[1]];st.ann='莊家翻開底牌…';const show=st.dealer;st.dealer=[R.dl[0],{...HOLE}];st.hole=1;render();await H.sleep(1000);if(!ok())return;
+  st.hole=0;st.dealer=show;show[1]._n=1;H.sfx('card');st.ann=`莊家 <b>${total(show).t}</b> 點`;render();await H.sleep(1100);if(!ok())return;
+  for(const c of R.dl.slice(2)){const t=total(show);st.ann=`莊家 ${t.soft?'軟 ':''}<b>${t.t}</b> 點，要牌…`;render();await H.sleep(1100);if(!ok())return;c._n=1;show.push(c);H.sfx('card');render();await H.sleep(800);if(!ok())return}
+  const dt=total(show).t,liveH=st.hands.some(x=>total(x.cards).t<=21);st.ann=!liveH?'':dt>21?'<b>莊家爆了！</b>':`莊家 <b>${dt}</b> 點，停牌`;render();await H.sleep(700);if(!ok())return;srvFinish()}
+// 用伺服器的結果收尾。中途離開也會叫到，只結算一次
+function srvFinish(){const r=st.over;if(!r)return;st.over=null;st.hole=0;const R=r.round;st.hands=R.hands.map(h=>({cards:h.c,bet:h.bet,split:h.split,splitAces:h.sa,done:true,res:h.res,net:h.net}));st.dealer=R.dl;st.phase='done';busy=false;closeRound(r.net+stake(),r.net)}
+function bustLine(h){if(srv()){const up=v(st.dealer[0]),n=up<=6?'莊家明牌小，容易爆':up>=10?'莊家明牌大':'';return `再要一張爆掉機率 <b>${st.bust}%</b>${n?`　·　${n}`:''}`}
+  const pool=st.shoe.concat(st.dealer[1]?[st.dealer[1]]:[]);const t=total(h.cards);
   let bust=0;for(const c of pool)if(total(h.cards.concat(c)).t>21)bust++;const p=Math.round(bust/pool.length*100);
   const up=v(st.dealer[0]);const dealerNote=up<=6?'莊家明牌小，容易爆':up>=10?'莊家明牌大':'';
   return `再要一張爆掉機率 <b>${p}%</b>${dealerNote?`　·　${dealerNote}`:''}`}
 let lockUntil=0;const SES={n:0,net:0,streak:0};
 function render(){
-  const ph=st.phase,dl=st.dealer,hideHole=ph==='play';
+  const ph=st.phase,dl=st.dealer,hideHole=ph==='play'||!!st.hole;
   const dt=dl.length?(hideHole?total([dl[0]]):total(dl)):null;
   const hand=st.hands[st.cur];
   let acts='';
@@ -56,7 +89,7 @@ function render(){
     acts=`<div class="acts"><button class="btn b2" data-a="hit">要牌</button><button class="btn b1" data-a="stand">停牌</button><button class="btn b4" data-a="dbl" ${canD?'':'disabled'}>加倍</button>
       <button class="btn b2" data-a="split" ${canS?'':'disabled'}>分牌</button><button class="btn b3" data-a="sur" ${canR?'':'disabled'}>投降</button><button class="btn b3" data-a="hint">建議：${st.hint?'開':'關'}</button></div>
       <div class="hint">${bustLine(hand)}${st.hint?`<br>基本策略建議：<b>${strategy(hand,dl[0])}</b>`:''}</div>`}
-  const sc3=window.Hub3D&&Hub3D.get('blackjack',{felt:'#1f5a44',w:6.2,d:4.8,label:'BLACKJACK 賠 3:2 · 莊家 17 點一律停牌'},()=>{if(alive)render()});
+  const sc3=window.Hub3D&&Hub3D.get('blackjack',{felt:'#1f5a44',w:6.2,d:4.8,label:'BLACKJACK 賠 3:2 · 莊家 17 點一律停牌'},()=>{if(alive&&ready2())render()});
   if(sc3){root.innerHTML=`<div class="felt t3"><div class="d3" id="d3"></div>
     <div class="who">莊家 ${dt?`<span class="tot ${dt.t>21?'bust':''}">${dt.t}</span>`:''}　<span>你 ${st.msg?`· ${st.msg}`:''}</span></div>
     <div class="hands">${st.hands.map((h,i)=>{const t=total(h.cards);return `<div class="hd ${ph==='play'&&st.hands.length>1?(i===st.cur?'on':'dim'):''}"><div class="who"><span class="tot ${t.t>21?'bust':''}">${isBJ(h)?'BJ':(t.soft&&t.t<21?'軟':'')+t.t}</span><span class="bt">注 ${H.fmt(h.bet)}</span>${h.res?`<span class="rs" style="color:${h.net>0?'#9fd39a':h.net<0?'#f0a99c':'#e6d7b5'}">${h.res}</span>`:''}</div></div>`}).join('')}</div>
@@ -87,7 +120,8 @@ function sync3(sc,hideHole){const cards=[],chips=[],dl=st.dealer,k=st.hands.leng
   sc.syncCards(cards);sc.syncChips(chips);
   const on=st.phase==='play'&&k>1;sc.band(on,on?(st.cur-(k-1)/2)*gap:0,gap*.9,1.1,2.4)}
 async function deal(){
-  if(!H.needChips(st.bet))return;H.wallet.add(-st.bet,'blackjack','下注',{open:true});
+  if(!H.needChips(st.bet))return;if(srv()){if(st.bet>most()){H.toast(`這桌最多下 ${H.fmt(most())}`);return}return srvDeal()}
+  H.wallet.add(-st.bet,'blackjack','下注',{open:true});
   st.hands=[{cards:[],bet:st.bet}];st.dealer=[];st.cur=0;st.phase='play';st.msg='';busy=true;st.ann='';
   const rid=st.rid=(st.rid||0)+1,ok=()=>alive&&st.rid===rid&&st.phase==='play';
   const put=async(arr)=>{const c=draw();c._n=1;arr.push(c);H.sfx('card');render();await H.sleep(300)};
@@ -105,6 +139,7 @@ function nextHand(){
 async function act(a){
   const h=st.hands[st.cur];if(busy||st.phase!=='play'||!h)return;const rid=st.rid,ok=()=>alive&&st.rid===rid&&st.phase==='play';
   if(a==='hint'){st.hint=!st.hint;save();render();return}
+  if(srv())return srvAct(a);
   if(a==='hit'){const c=draw();c._n=1;h.cards.push(c);H.sfx('card');const t=total(h.cards).t;if(t>=21){h.done=true;busy=true;render();await H.sleep(350);if(!ok())return;busy=false}if(h.done)nextHand();else render();return}
   if(a==='stand'){h.done=true;nextHand();return}
   if(a==='dbl'){if(!H.needChips(h.bet))return;H.wallet.add(-h.bet,'blackjack','加倍',{open:true});h.bet*=2;const c=draw();c._n=1;h.cards.push(c);h.done=true;H.sfx('chip');busy=true;render();await H.sleep(450);if(!ok())return;busy=false;nextHand();return}
@@ -134,7 +169,9 @@ function finishDealer(dBJ,sur){
     else if(d>21||t>d){b=h.bet*2;r='贏'}
     else if(t===d){b=h.bet;r='平手'}else r='輸';
     h.res=r;h.net=b-h.bet;back+=b;net+=b-h.bet}
-  if(back)H.wallet.add(back,'blackjack',net>0?'贏':net<0?'輸':'平手');H.played&&H.played('blackjack',net);
+  closeRound(back,net)}
+function closeRound(back,net){
+  if(back)H.wallet.add(back,'blackjack',net>0?'贏':net<0?'輸':'平手',srv()?Gem.opt():null);if(srv())Gem.release();H.played&&H.played('blackjack',net);
   st.msg=net>0?`贏 ${H.fmt(net)}`:net<0?`輸 ${H.fmt(-net)}`:'平手';
   SES.n++;SES.net+=net;SES.streak=net>0?SES.streak+1:net<0?0:SES.streak;
   const bj=st.hands.some(h=>h.res==='Blackjack！'),big=bj||(net>0&&SES.streak>=3);
@@ -150,7 +187,7 @@ function netTable(){return H.netTable({game:'blackjack',title:'二十一點',sea
   root:()=>root,
   optsHTML:(o,host)=>host?`<p class="mut" style="margin:0 0 6px;font-size:14px">每手下注上限</p><div class="seg">${[1000,5000,20000,100000].map(u=>`<button data-u="${u}" class="${o.max===u?'on':''}">${H.fmt(u)}</button>`).join('')}</div><p class="mut" style="font-size:13px;margin:8px 0 0">空位不補電腦，朋友中途進來，下一局就能上桌。</p>`:`<p class="mut" style="margin:0;font-size:14px">每手下注上限 ${H.fmt(o.max)}</p>`,
   optsBind:(el,N)=>{el.onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;N.opt.max=+b.dataset.u;N.publish()}},
-  start:netHost,render:netRender,back:()=>{st.phase='bet';st.hands=[];st.dealer=[];render()}})}
+  start:netHost,render:netRender,back:()=>{st.phase='bet';st.hands=[];st.dealer=[];srv()?boot():render()}})}
 async function netHost(N,t){
   let shoe=H.deck(6);const dr=()=>{if(shoe.length<60)shoe=H.deck(6);return shoe.pop()};
   const live=s=>N.seats[s]&&(N.seats[s].k==='h'||N.seats[s].k==='p');
@@ -239,13 +276,15 @@ H.register({id:'blackjack',name:'二十一點',sub:'跟莊家比誰接近 21',fe
       if(b.id==='online'){if(busy||st.phase==='play'||st.phase==='dealer')return;NET.open();return}
       if(b.id==='deal'){if(!busy)deal()}else if(b.dataset.a)act(b.dataset.a);
       else if(b.dataset.bb){st.bet=Math.max(10,st.bet+(b.dataset.bb==='+'?10:-10));render()}
-      else if(b.dataset.chip){H.betChip(st,b.dataset.chip,H.wallet.get());H.sfx('chip');render()}};
-    render()},
+      else if(b.dataset.chip){H.betChip(st,b.dataset.chip,most());H.sfx('chip');render()}};
+    srv()?boot():render()},
   key(e){const k=e.key.toLowerCase(),c=s=>{const b=root.querySelector(s);if(b&&!b.disabled){b.click();return true}};
     if(k===' '||k==='enter')return c('#deal')||c('[data-a=stand]');if(k==='h')return c('[data-a=hit]');if(k==='s')return c('[data-a=stand]');if(k==='d')return c('[data-a=dbl]');if(k==='p')return c('[data-a=split]');if(k==='r')return c('[data-a=sur]')},
   online(){NET.open()},
   unmount(){alive=false;if(NET&&NET.on)NET.leave(true);
     // 中途離開：還沒結束的手牌照「停牌」結算
+    // 伺服器牌桌：已經有結果就結算，還沒打完的留著，回來接著打
+    if(srv()){st.rid=(st.rid||0)+1;srvFinish();save();return}
     if(st.phase==='play'||st.phase==='dealer'){st.rid=(st.rid||0)+1;
       while(st.dealer.length<2)st.dealer.push(draw());st.hands.forEach(h=>{while(h.cards.length<2)h.cards.push(draw())});st.hands.forEach(h=>h.done=true);while(total(st.dealer).t<17&&st.hands.some(h=>total(h.cards).t<=21))st.dealer.push(draw());finishDealer(false)}
     save()}

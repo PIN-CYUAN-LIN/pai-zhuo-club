@@ -526,11 +526,14 @@ const wallet={
   get:()=>S.chips,
   // 變動籌碼：game 是遊戲 id，note 是說明
   // opt.open：這筆是一局的開頭（下注），之後同遊戲的派彩會併進來，整局只留一筆淨輸贏
-  add(n,game,note,opt){n=Math.round(n);if(!n)return;S.chips+=n;
+  add(n,game,note,opt){n=Math.round(n);if(!n)return;opt=opt||{};
+    // 伺服器錢包打開時：srv 是伺服器牌桌的輸贏（只先改畫面），done 是餘額已經算進去、只記紀錄，其他的要回報
+    if(!opt.done)S.chips+=n;if(Gem.on&&game&&!opt.srv&&!opt.done)Gem.report(n,game);
     if(game){S.net[game]=(S.net[game]||0)+n}else if(n>0){S.inv+=n}
     const e=S.log[0];if(game&&e&&e.open&&e.g===game){e.n+=n;if(note)e.m=note;e.open=!!(opt&&opt.open);e.t=Date.now()}
     else S.log.unshift({t:Date.now(),n,g:game||'',m:note||'',open:!!(opt&&opt.open)});S.log=S.log.slice(0,40);save();showWallet(true)},
-  can:n=>S.chips>=n
+  can:n=>S.chips>=n,
+  srv(n){if(S.chips===n)return;S.chips=n;save();showWallet(true)}
 };
 function showWallet(fl){const w=$('wal');if(!walAnim)$('walN').textContent=!logged()&&pristine()?'未登入':fmt(S.chips);w.classList.toggle('neg',S.chips<0);if(fl){w.classList.remove('flash');void w.offsetWidth;w.classList.add('flash')}}
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1800)}
@@ -665,18 +668,21 @@ function adopt(d,quiet){
   try{localStorage.setItem(KEY,JSON.stringify(S));for(const [k,v] of Object.entries(d.store||{}))if(k.startsWith('club.')&&k!==KEY&&typeof v==='string')localStorage.setItem(k,v)}catch(e){}
   if(fresh){dropTable();toast('新賽季開始，籌碼重設回 '+fmt(S.inv))}
   try{pace=+localStorage.getItem('club.pace')||1;mute=localStorage.getItem('club.mute')==='1'}catch(e){}
-  Skins.apply();showWallet(true);if(!cur)route();else if(!quiet)toast('已載入帳號裡的進度');return true}
+  Skins.apply();Gem.apply();showWallet(true);if(!cur)route();else if(!quiet)toast('已載入帳號裡的進度');return true}
+// 伺服器錢包：等雲端存檔讀完、確定登入了才連，舊籌碼才不會搬錯數字
+function gemGo(){if(Gem.on&&CL.decided&&logged())return Gem.load().then(paintDue)}
+Gem.canMove=()=>CL.decided&&CL.acct!=='local'&&!!logged();
 function startAcct(){
   const ref=CL.db.doc('data/users/'+CL.uid+'/state');CL.acct='loading';
-  const tm=setTimeout(()=>{if(!CL.decided){CL.decided=true;CL.acct='local'}},10000);
+  const tm=setTimeout(()=>{if(!CL.decided){CL.decided=true;CL.acct='local';gemGo()}},10000);
   ref.onSnapshot(snap=>{
     if(snap.metadata&&snap.metadata.fromCache&&!CL.decided)return;
     const d=snap.exists?snap.data():null;
     if(!CL.decided){CL.decided=true;clearTimeout(tm);
       // 比的是「打開這台裝置時」本地存檔的時間：剛打開就先玩一局，也不會把帳號裡比較新的進度蓋掉
-      if(d&&(d.t||0)>LOAD_T){adopt(d);CL.acct='synced'}else pushAcct(true);cloudSync(true);return}
+      if(d&&(d.t||0)>LOAD_T){adopt(d);CL.acct='synced'}else{CL.acct='synced';pushAcct(true)}cloudSync(true);gemGo();return}
     if(d&&d.dev!==DEV&&(d.t||0)>(S.t||0))adopt(d,true);
-  },()=>{clearTimeout(tm);CL.decided=true;CL.acct='local'});
+  },()=>{clearTimeout(tm);CL.decided=true;CL.acct='local';gemGo()});
 }
 function pushAcct(now){if(CL.hold||!logged()||!CL.ready||!CL.decided)return;clearTimeout(CL.atm);CL.atm=setTimeout(async()=>{
   try{await CL.db.doc('data/users/'+CL.uid+'/state').set({S,store:localPack(),t:S.t||Date.now(),dev:DEV});CL.acct='synced'}catch(e){CL.acct='readonly'}},now?100:2500)}
@@ -703,7 +709,7 @@ async function signIn(){
   CL.busy=true;
   try{const r=await CL.ac.signIn(()=>ask('這個帳號已經有進度',`這個 Google 帳號以前玩過，登入後會換成它原本的籌碼和紀錄。這台裝置目前的訪客進度（${fmt(S.chips)} 籌碼）不會合併，會消失。`,'改用原本的進度'));
     if(r==='switched'){agreed();resetLocal('google');return true}
-    if(r==='linked'){CL.google=true;agreed();setLogin('google');const gs=S.gs;if(gs){delete S.gs;wallet.add(START-START_G,'','Google 起始籌碼')}showWallet();pushAcct(true);cloudSync(true);toast(gs?`登入成功，補發起始籌碼 ${fmt(START-START_G)}`:'登入成功，進度都留著');refreshPage();return true}
+    if(r==='linked'){CL.google=true;agreed();setLogin('google');const gs=S.gs;if(gs){delete S.gs;wallet.add(START-START_G,'','Google 起始籌碼',{done:Gem.on&&Gem.me&&!Gem.me.move})}gemGo();showWallet();pushAcct(true);cloudSync(true);toast(gs?`登入成功，補發起始籌碼 ${fmt(START-START_G)}`:'登入成功，進度都留著');refreshPage();return true}
   }catch(e){const c=e&&e.code||'';
     if(/popup-closed|cancelled-popup|user-cancelled/.test(c))return false;
     toast(c==='auth/popup-blocked'?'瀏覽器擋住了登入視窗，請允許彈出視窗':c==='auth/operation-not-allowed'?'Google 登入還沒開放':'登入失敗，等一下再試')}
@@ -721,16 +727,17 @@ async function delMe(){if(!CL.ac){toast('連不上雲端，等一下再試');ret
 function refreshPage(){loadDue();if(!cur)route()}
 async function guestIn(b){if(b)b.disabled=true;for(let i=0;i<20&&!(CL.ready&&CL.decided);i++)await sleep(500);
   if(!CL.ready){if(b)b.disabled=false;toast('連不上伺服器，確認網路後再試');return}
-  agreed();setLogin('guest');if(pristine()){setStart(START_G);S.gs=1;save();showWallet()}pushAcct(true);cloudSync(true);$('addM').classList.remove('on');toast('已用訪客登入');refreshPage()}
+  agreed();setLogin('guest');if(pristine()){setStart(START_G);S.gs=1;save();showWallet()}pushAcct(true);cloudSync(true);gemGo();$('addM').classList.remove('on');toast('已用訪客登入');refreshPage()}
 const G_BTN='<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" style="flex:none"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 31.8 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-7.9-6.2a24 24 0 0 0 0 21.6l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg>用 Google 登入';
 const LEGAL='<a href="terms.html" target="_blank" rel="noopener">服務條款</a>',PRIV='<a href="privacy.html" target="_blank" rel="noopener">隱私權說明</a>';
 const loginBtns=()=>`<div class="lgb">${gBtn}<button class="btn b2" data-guest>訪客登入</button></div><p class="agree">登入代表你已滿 15 歲，也同意${LEGAL}和${PRIV}。未滿 18 歲，要先請家長或監護人看過並同意。</p>`;
 // 分級標示：依《遊戲軟體分級管理辦法》第 11～13 條，標識不小於 45×45、情節名稱和警語都要在起始網頁看得到
-const rating=()=>`<div class="rating"><img src="img/rating-15.png" width="60" height="60" alt="輔15級"><div><b>輔15級｜棋奕、牌類及益智娛樂</b><br>未滿 15 歲不得使用。注意使用時間，避免沉迷。不得利用本遊戲賭博或從事違反法令的行為。籌碼不能換現金或獎品。</div></div>`;
+const rating=()=>`<div class="rating"><img src="img/rating-15.png" width="60" height="60" alt="輔15級"><div><b>輔15級｜棋奕、牌類及益智娛樂</b><br>未滿 15 歲不得使用。注意使用時間，避免沉迷。不得利用本遊戲賭博或從事違反法令的行為。籌碼不能換現金或獎品。${Gem.on?'本遊戲部分內容需要另外付費。':''}</div></div>`;
 const legalLinks=`<div class="legal-links">${LEGAL}${PRIV}<a href="mailto:pclin7284@gmail.com">聯絡客服</a></div>`;
 // 條款版本：改了重要內容就加 1，已登入的玩家下次回大廳會看到一次通知
-const TERMS='1',agreed=()=>{try{localStorage.setItem('clubterms',TERMS)}catch(e){}};
+const TERMS=Gem.on?'2':'1',agreed=()=>{try{localStorage.setItem('clubterms',TERMS)}catch(e){}};
 function termsNote(){let v;try{v=localStorage.getItem('clubterms')}catch(e){return}if(!logged()||v===TERMS)return;
+  if(TERMS==='2'){modal(`<h3>服務條款更新了</h3><p style="font-size:15px">新增了鑽石、購買外觀和退費的規定，單機的射龍門、百家樂、二十一點也改由伺服器發牌。請看${LEGAL}和${PRIV}。未滿 18 歲，請先讓家長或監護人看過並同意。</p><p style="font-size:15px">遊戲還是免費，不買外觀也能玩每一款。不同意的話，可以到「我的紀錄」最下面刪除帳號。</p><div class="btnrow"><button class="btn b2 full" data-close data-ok>我同意</button></div>`,b=>{if(b.hasAttribute('data-ok'))agreed()});return}
   modal(`<h3>服務條款上線了</h3><p style="font-size:15px">我們新增了${LEGAL}和${PRIV}，也標上遊戲分級：輔15級，未滿 15 歲不得使用。未滿 18 歲，請先讓家長或監護人看過並同意。</p><p style="font-size:15px">不同意的話，可以到「我的紀錄」最下面刪除帳號。</p><div class="btnrow"><button class="btn b2 full" data-close data-ok>我同意</button></div>`,b=>{if(b.hasAttribute('data-ok'))agreed()})}
 const gBtn=`<button class="gbtn" data-gin>${G_BTN}</button>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-gin],[data-gout],[data-guest]');if(!b)return;e.preventDefault();b.hasAttribute('data-gout')?signOut():b.hasAttribute('data-guest')?guestIn(b):signIn()});
@@ -740,10 +747,10 @@ const twDay=t=>(t+TW)-(t+TW)%DAY;
 // 今天還能領多少：沒領過是全額；今天先用訪客領過、後來改 Google，可以補差額
 function dueOf(g,now){const who=logged();if(!who)return 0;const got=g&&g.d>=twDay(now);return !got?DAILY[who]:who==='google'&&g.a===DAILY.guest?DAILY.google-DAILY.guest:0}
 // 提醒：大廳一張卡片，加上右上角「＋」的紅點。領取紀錄讀一次就好，之後用時間算，過了午夜會自己亮
-function paintDue(){const a=CL.gd?dueOf(CL.gd.g,Date.now()+CL.gd.off):0,b=$('addBtn'),h=$('dueC');b.classList.toggle('due',a>0);b.setAttribute('aria-label',a?`今天有 ${fmt(a)} 籌碼可以領`:'每日籌碼');
+function paintDue(){const a=Gem.on?(Gem.me&&logged()?Gem.me.daily:0):CL.gd?dueOf(CL.gd.g,Date.now()+CL.gd.off):0,b=$('addBtn'),h=$('dueC');b.classList.toggle('due',a>0);b.setAttribute('aria-label',a?`今天有 ${fmt(a)} 籌碼可以領`:'每日籌碼');
   if(h){h.hidden=!a;h.querySelector('b').textContent=fmt(a)}}
 function gotGrant(g,now){CL.gd={g,off:now-Date.now()};paintDue()}
-async function loadDue(){if(!CL.ac||!logged()||CL.gd||CL.gdL){paintDue();return}CL.gdL=true;try{const [g,now]=await Promise.all([CL.ac.grant(),CL.ac.now()]);gotGrant(g,now)}catch(e){}CL.gdL=false}
+async function loadDue(){if(Gem.on){if(Gem.me&&Date.now()-(CL.gt||0)>60000){CL.gt=Date.now();gemGo()}paintDue();return}if(!CL.ac||!logged()||CL.gd||CL.gdL){paintDue();return}CL.gdL=true;try{const [g,now]=await Promise.all([CL.ac.grant(),CL.ac.now()]);gotGrant(g,now)}catch(e){}CL.gdL=false}
 setInterval(paintDue,30000);
 async function addSheet(){const m=$('addM'),el=$('addS');m.classList.add('on');
   const head='<h3>每日籌碼</h3>',foot='<div class="btnrow"><button class="b3 full" data-close>關閉</button></div>';
@@ -753,11 +760,12 @@ async function addSheet(){const m=$('addM'),el=$('addS');m.classList.add('on');
   if(!who){el.innerHTML=head+`<p>登入後每天可以領一次籌碼：Google 登入 <b>${fmt(DAILY.google)}</b>，訪客登入 <b>${fmt(DAILY.guest)}</b>。</p>${loginBtns()}`+note+foot;return}
   const up=who==='guest'?`<p style="margin:14px 0 8px;font-size:14px">改用 Google 登入，每天可以領 <b>${fmt(DAILY.google)}</b>，換手機也能接著玩，現在的進度會留著。</p>${gBtn}`:'';
   el.innerHTML=head+'<p class="mut">讀取中…</p>'+foot;
-  try{const [g,now]=await Promise.all([CL.ac.grant(),CL.ac.now()]);gotGrant(g,now);const amt=dueOf(g,now),top=amt>0&&amt<DAILY[who];
+  try{let g,now;if(Gem.on){await Gem.load();if(!Gem.me||Gem.me.move)throw 0;now=Date.now();paintDue()}else{[g,now]=await Promise.all([CL.ac.grant(),CL.ac.now()]);gotGrant(g,now)}const amt=Gem.on?Gem.me.daily:dueOf(g,now),top=amt>0&&amt<DAILY[who];
     if(!amt){const left=twDay(now)+DAY-TW-now,h=Math.floor(left/3600000),mi=Math.ceil(left%3600000/60000);
       el.innerHTML=head+`<p>今天領過了。再過 <b>${h?h+' 小時 ':''}${mi} 分</b>（台灣時間午夜）可以再領。</p>`+up+note+foot;return}
     el.innerHTML=head+`<p>${top?`你今天用訪客領過 ${fmt(DAILY.guest)}，現在可以補領差額 <b>${fmt(amt)}</b>。`:`今天的 <b>${fmt(amt)}</b> 籌碼還沒領，一天一次，沒領不會累積。`}</p><button class="btn b1" id="claimGo" style="width:100%">領取 ${fmt(amt)}</button>`+up+note+foot;
-    $('claimGo').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const now=await CL.ac.now();const ng={d:twDay(now),n:((g&&g.n)||0)+1,a:DAILY[who]};await CL.ac.claim(ng.d,ng.n,ng.a);gotGrant(ng,now);
+    $('claimGo').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{if(Gem.on){const r=await Gem.do('daily');wallet.add(r.got,'','每日籌碼',{done:1});paintDue();sfx('chip');toast(`已領取 ${fmt(r.got)}`);m.classList.remove('on');if(!cur)route();return}
+      const now=await CL.ac.now();const ng={d:twDay(now),n:((g&&g.n)||0)+1,a:DAILY[who]};await CL.ac.claim(ng.d,ng.n,ng.a);gotGrant(ng,now);
       wallet.add(amt,'','每日籌碼');pushAcct(true);sfx('chip');toast(`已領取 ${fmt(amt)}`);m.classList.remove('on');if(!cur)route()}catch(err){b.disabled=false;toast('領取失敗，可能今天已經領過');addSheet()}};
   }catch(e){el.innerHTML=head+'<p>讀不到領取紀錄，等一下再試。</p>'+foot}}
 // 安全網：哪裡出錯就跳出提示，而不是按了沒反應
@@ -848,7 +856,7 @@ function detailHTML(p,mine){
     <h4>最近紀錄</h4><ul class="loglist">${(p.log||[]).slice(0,12).map(l=>{const g=GAMES.find(x=>x.id===l.g);return `<li><span>${g?g.name:'加籌碼'}${l.m?` · <span class="mut">${esc(l.m)}</span>`:''}<br><span class="mut" style="font-size:12px">${new Date(l.t).toLocaleString()}</span></span><span class="${l.n>0?'pos':'neg'}" style="font-weight:700;white-space:nowrap">${sgn(l.n)}</span></li>`}).join('')||'<li class="mut">沒有紀錄</li>'}</ul>`}
 function mePage(){const v=$('view');const me={nm:localStorage.getItem('club.nick')||'我',chips:S.chips,inv:S.inv,gr:growth(S.chips,S.inv),rounds:S.rounds,stats:S.stats,hist:S.hist.concat([{t:Date.now(),c:S.chips,i:S.inv}]),log:S.log};
   const sync={synced:''+(CL.google?'進度存在你的 Google 帳號，換裝置登入就能接著玩。':'進度綁在這個瀏覽器；換手機或清掉瀏覽器資料就沒了。'),loading:'正在讀取帳號裡的進度…',readonly:'雲端拒絕寫入，進度暫時只存在這台裝置。',local:'連不上雲端，進度只存在這台裝置。'}[CL.acct]||'';
-  v.innerHTML=`<div class="panel" style="margin-bottom:10px;font-size:14px"><b>存檔位置</b>　${sync}${CL.google?'':CL.ready?`<div style="margin-top:10px">${gBtn}</div>`:''}</div><div class="panel">${detailHTML(me,true)}</div><p class="mut" style="font-size:13px;margin-top:10px">成長率＝（目前籌碼－累計投入）÷ 累計投入。累計投入是起始籌碼加上每天領的籌碼，所以光靠領籌碼衝不上排行榜。</p><div class="panel" style="margin-top:14px;font-size:14px"><b>刪除帳號</b><p style="margin:6px 0 10px">刪掉籌碼、紀錄、存檔、排行榜成績和登入帳號，刪了就回不來。</p><button class="b3" id="delMe">刪除我的帳號和資料</button></div>`;$('delMe').onclick=delMe}
+  v.innerHTML=`<div class="panel" style="margin-bottom:10px;font-size:14px"><b>存檔位置</b>　${sync}${CL.google?'':CL.ready?`<div style="margin-top:10px">${gBtn}</div>`:''}</div><div class="panel">${detailHTML(me,true)}</div><p class="mut" style="font-size:13px;margin-top:10px">成長率＝（目前籌碼－累計投入）÷ 累計投入。累計投入是起始籌碼加上每天領的籌碼，所以光靠領籌碼衝不上排行榜。</p>${Gem.on?'<button class="b3" id="histB" style="width:100%">查每一局的牌局紀錄</button>':''}<div class="panel" style="margin-top:14px;font-size:14px"><b>刪除帳號</b><p style="margin:6px 0 10px">刪掉籌碼、紀錄、存檔、排行榜成績和登入帳號，刪了就回不來。</p><button class="b3" id="delMe">刪除我的帳號和資料</button></div>`;$('delMe').onclick=delMe;if(Gem.on)$('histB').onclick=histSheet}
 // ---- 外觀：牌背。soon 的款式先登記想要，看哪款值得做（人數來自排行榜那份 players 資料的 w）----
 let wantN=null,gemOff=null;
 // 可以買的款式
@@ -865,7 +873,7 @@ function skinPage(){const v=$('view');if(!S.sv){S.sv=1;save()}
     v.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{store('skin',b.dataset.use);Skins.apply();sfx('card');toast('已換上「'+Skins.get(b.dataset.use).name+'」');draw()});
     v.querySelectorAll('[data-want]').forEach(b=>b.onclick=()=>{const k=b.dataset.want,a=S.want||[];S.want=a.includes(k)?a.filter(x=>x!==k):[...a,k];save();sfx('chip');draw()})};
   draw();
-  if(Gem.on){gemOff&&gemOff();gemOff=Gem.sub(()=>{if(location.hash==='#skins'&&!cur)draw()});if(CL.ready)Gem.load()}
+  if(Gem.on){gemOff&&gemOff();gemOff=Gem.sub(()=>{if(location.hash==='#skins'&&!cur)draw()});if(CL.ready){gemGo();Gem.checkOrder()}}
   // 人數一次載入只讀一次，不持續監聽，省流量
   if(!wantN&&CL.ready){let off,done=false;const stop=()=>{done=true;off&&off()};
     off=CL.db.collection('players').onSnapshot(snap=>{if(done)return;const c={};snap.docs.forEach(d=>{const w=d.data().w;if(d.id!==CL.uid&&Array.isArray(w))new Set(w).forEach(k=>{if(Skins.get(k))c[k]=(c[k]||0)+1})});wantN=c;setTimeout(stop,0);if(location.hash==='#skins')draw()},()=>{});if(done)off()}}
@@ -951,6 +959,9 @@ async function checkVer(){if(!VER||document.hidden)return;if(Date.now()-verAt>20
   applyUpdate()}
 setInterval(checkVer,60000);setTimeout(checkVer,1500);
 document.addEventListener('visibilitychange',checkVer);window.addEventListener('hashchange',()=>setTimeout(checkVer,300));
+// 伺服器牌桌的逐局紀錄（存在伺服器，改不了）
+async function histSheet(){modal('<p class="mut">讀取中…</p>');let l;try{l=await Gem.history()}catch(e){modal(`<h3>牌局紀錄</h3><p>${esc(e.message)}</p><div class="btnrow"><button class="btn b2 full" data-close>關閉</button></div>`);return}
+  modal(`<h3>牌局紀錄</h3><p class="mut" style="font-size:13px">射龍門、百家樂、二十一點單機局，保留 60 天，這裡列最近 ${Math.min(100,l.length)} 局。</p><ul class="loglist" style="max-height:50vh;overflow:auto">${l.slice(0,100).map(h=>`<li><span>${esc((GAMES.find(g=>g.id===h.g)||{}).name||h.g)} · 押 ${fmt(h.stake)}<br><span class="mut" style="font-size:12px">${new Date(h.t).toLocaleString()} · ${esc(h.id)}</span></span><span class="${h.net>0?'pos':h.net<0?'neg':''}" style="font-weight:700;white-space:nowrap">${sgn(h.net)}</span></li>`).join('')||'<li class="mut">還沒有紀錄</li>'}</ul><div class="btnrow"><button class="btn b2 full" data-close>關閉</button></div>`)}
 window.Hub.needChips=(n)=>{if(S.chips>=n)return true;toast('籌碼不夠');addSheet();return false};
 }
 </script>

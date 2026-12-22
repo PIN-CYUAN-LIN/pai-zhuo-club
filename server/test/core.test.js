@@ -67,6 +67,13 @@ test('入帳到一半當掉，重送會補上訂單狀態', async () => {
   await assert.rejects(e.core.admin.paid(o.id, 60)); assert.equal((await e.store.get('orders/' + o.id)).st, 'new'); assert.equal(await e.core.admin.paid(o.id, 60, 'r1'), false);
   const x = await e.store.get('orders/' + o.id); assert.deepEqual([x.st, x.ref, (await e.do(g, 'me')).me.dia], ['paid', 'r1', 60]);
 });
+test('舊籌碼搬一次、其他牌局回報有上限、太舊的重送不做', async () => {
+  const e = env(); await bad(e.do(g, 'move', { gold: 1.5 })); assert.equal((await e.do(g, 'move', { gold: 34560 })).me.gold, 34560); await bad(e.do(g, 'move', { gold: 9 }), /搬過/);
+  assert.equal((await e.do(v, 'move', { gold: -500 })).me.gold, 0); assert.equal((await e.do({ uid: 'c', google: true }, 'move', { gold: 9e9 })).me.gold, 1000000); await e.core.erase(g); await bad(e.do(g, 'move', { gold: 9 }));
+  assert.equal((await e.do(v, 'loc', { g: 'mahjong+bigtwo', n: 300000 })).me.gold, 300000); let r = await e.do(v, 'loc', { g: 'holdem', n: 300000 }); assert.deepEqual([r.got, r.cut, r.me.gold], [200000, true, 500000]);
+  assert.equal((await e.do(v, 'loc', { g: 'holdem', n: -9999999 })).me.gold, 0); e.clk.t += DAY; assert.equal((await e.do(v, 'loc', { g: 'x', n: 5 })).got, 5); await bad(e.do(v, 'loc', { g: 'A<b>', n: 5 })); await bad(e.do(v, 'loc', { g: 'x', n: 1e99 })); await bad(e.do(v, 'loc', { g: 'x', n: '5' }));
+  const at = (await e.do(v, 'me')).me.seq, id = req(); await e.core.call(v, 'loc', { req: id, at, g: 'x', n: 7 }); for (let i = 0; i < 45; i++) await e.do(v, 'loc', { g: 'x', n: 1 }); await bad(e.core.call(v, 'loc', { req: id, at, g: 'x', n: 7 }), /太舊/); assert.equal((await e.do(v, 'me')).me.gold, 57);
+});
 test('資料庫規則：玩家碰不到 srv', () => { const r = JSON.parse(fs.readFileSync(path.join(__dirname, '../../database.rules.json'))).rules; assert.deepEqual(Object.keys(r).sort(), ['rooms', 'store']) });
 test('Firebase 儲存層：先給 null 再重跑', async () => {
   const data = { 'srv/acct/goog1': null }; const db = { ref: k => ({ async transaction(fn) { fn(null); const n = fn(data[k] ?? null); data[k] = n; return { committed: true } }, async get() { const o = {}; for (const q in data) if (q.startsWith(k + '/')) o[q.slice(k.length + 1)] = data[q]; return { val: () => data[k] ?? (Object.keys(o).length ? o : null) } }, async set(x) { data[k] = x }, async remove() { delete data[k] } }) };

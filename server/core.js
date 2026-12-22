@@ -9,8 +9,8 @@ const fail = (m, c) => { throw new Err(m, c) };
 const isId = s => typeof s === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(s);
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
-module.exports = function makeCore({ store, cfg, now = Date.now, rnd = randomInt, newId = () => randomBytes(12).toString('hex') }) {
-  const fresh = (u, t) => ({ v: 1, gold: u.google ? cfg.start.google : cfg.start.guest, gs: u.google ? 'google' : 'guest', free: 0, lots: {}, own: {}, gifts: {}, daily: null, rounds: {}, shoes: {}, req: [], log: [], out: [], t });
+module.exports = function makeCore({ store, cfg, now = Date.now, rnd = randomInt, newId = () => randomBytes(10).toString('hex') }) {
+  const fresh = (u, t) => ({ v: 1, gold: u.google ? cfg.start.google : cfg.start.guest, gs: u.google ? 'google' : 'guest', free: 0, lots: {}, own: {}, gifts: {}, daily: null, rounds: {}, shoes: {}, req: [], log: [], out: [], seq: 0, t });
   const paid = A => Object.values(A.lots).reduce((a, l) => a + l.left, 0);
   const bal = (A, cur) => cur === 'dia' ? A.free + paid(A) : A.gold;
   // 儲值過而且沒有原封不動全退，就算付費玩家
@@ -37,9 +37,10 @@ module.exports = function makeCore({ store, cfg, now = Date.now, rnd = randomInt
   const viewRound = (A, g) => A.rounds[g] ? { id: A.rounds[g].id, ...GAMES[g].view(A.rounds[g].s, A.shoes[g] || [], bal(A, cfg.tables[g].cur)) } : null;
   function view(A, u) {
     const t = now();
-    return { gold: A.gold, dia: bal(A, 'dia'), diaPaid: paid(A), own: Object.keys(A.own), daily: dailyDue(A, u, t),
+    return { seq: A.seq || 0, move: !!cfg.move.on && !A.moved, gold: A.gold, dia: bal(A, 'dia'), diaPaid: paid(A), own: Object.keys(A.own), daily: dailyDue(A, u, t),
       gifts: u.google ? cfg.gifts.filter(g => giftDue(A, g, t)).map(g => ({ id: g.id, name: g.name, dia: g.dia })) : [],
       items: cfg.items.filter(i => i.on).map(({ id, kind, cur, price }) => ({ id, kind, cur, price })),
+      tables: Object.fromEntries(Object.entries(cfg.tables).map(([k, x]) => [k, { on: x.on, cur: x.cur, min: x.min, max: x.max, ante: x.ante || 0 }])),
       ex: cfg.exchange.on, pay: cfg.pay.on, packs: cfg.pay.on ? cfg.packs.filter(p => p.on).map(({ id, ntd, dia }) => ({ id, ntd, dia })) : [],
       rounds: Object.fromEntries(Object.keys(GAMES).filter(g => A.rounds[g]).map(g => [g, viewRound(A, g)])) };
   }
@@ -65,6 +66,11 @@ module.exports = function makeCore({ store, cfg, now = Date.now, rnd = randomInt
     buy: { google: true, run(A, a) { const i = cfg.items.find(x => x.id === a.id && x.on); if (!i) fail('沒有這件商品'); if (own(A.own, i.id)) fail('你已經有了', 'have');
       if (a.price !== i.price) fail('價格剛剛更新了，請重新確認', 'price'); move(A, i.cur, -i.price, 'buy:' + i.id); A.own[i.id] = { t: now(), cur: i.cur, price: i.price }; return { item: i.id } } },
     exchange: { google: true, run(A, a) { if (!cfg.exchange.on) fail('目前沒有開放'); if (!Number.isSafeInteger(a.dia) || a.dia < 1) fail('數量不對'); move(A, 'dia', -a.dia, 'exchange'); const n = a.dia * cfg.exchange.goldPerDia; move(A, 'gold', n, 'exchange'); return { got: n } } },
+    // 舊籌碼搬進來：取代起始籌碼，只能做一次
+    move: { run(A, a) { if (!cfg.move.on || A.moved) fail('已經搬過了', 'moved'); if (!Number.isSafeInteger(a.gold)) fail('數量不對'); A.moved = now(); const n = Math.max(0, Math.min(a.gold, cfg.move.max)); move(A, 'gold', n - A.gold, 'move'); return { got: n } } },
+    // 手機上結算的牌局回報輸贏：輸最多扣到 0，贏有每日上限
+    loc: { run(A, a) { const g = String(a.g || ''); if (!/^[a-z0-9]{1,12}(\+[a-z0-9]{1,12}){0,9}$/.test(g) || !Number.isSafeInteger(a.n)) fail('回報內容不對');
+      const d = twDay(now()); if (!A.loc || A.loc.d < d) A.loc = { d, n: 0 }; const n = a.n < 0 ? Math.max(a.n, -A.gold) : Math.min(a.n, Math.max(0, cfg.local.dayMax - A.loc.n)); A.loc.n += n; move(A, 'gold', n, 'loc:' + g); return { got: n, cut: a.n > n } } },
     deal: { run: (A, a) => table(A, a.game, a, true) },
     play: { run: (A, a) => table(A, a.game, a, false) }
   };
@@ -78,23 +84,27 @@ module.exports = function makeCore({ store, cfg, now = Date.now, rnd = randomInt
     a = a && typeof a === 'object' ? a : {}; const act = own(ACT, name) ? ACT[name] : fail('沒有這個動作');
     if (act.google && !u.google) fail('要用 Google 登入才能使用', 'google');
     if (!act.read && !isId(a.req)) fail('缺少操作編號');
-    let last; const r = await store.tx(key(u.uid), A => {
+    let last, clean; const r = await store.tx(key(u.uid), A => {
       A = A || fresh(u, now());
       // 訪客後來綁 Google：起始籌碼補差額一次
       if (u.google && A.gs === 'guest') { A.gs = 'google'; move(A, 'gold', cfg.start.google - cfg.start.guest, 'google') }
       let res; const old = !act.read && A.req.find(q => q.id === a.req);
-      if (old) { if (old.a !== name) fail('操作編號重複'); res = old.r } else { res = act.run(A, a, u); if (!act.read) { A.req.unshift({ id: a.req, a: name, r: res }); A.req.length = Math.min(A.req.length, 40) } }
-      last = A; return { doc: A, out: { ...res, me: view(A, u) } };
+      if (old) { if (old.a !== name) fail('操作編號重複'); res = old.r } else {
+        // at：送出這筆時的操作序號。差太多代表紀錄已經被擠掉、查不到做過沒有，寧可不做也不能做兩次
+        if (!act.read && a.at != null && !((A.seq || 0) - a.at <= 30)) fail('這筆操作太舊了', 'old');
+        res = act.run(A, a, u); if (!act.read) { A.seq = (A.seq || 0) + 1; A.req.unshift({ id: a.req, a: name, r: res }); A.req.length = Math.min(A.req.length, 40) } }
+      const td = twDay(now()); clean = A.pd !== td; A.pd = td; last = A; return { doc: A, out: { ...res, me: view(A, u) } };
     });
-    await flush(u.uid, last); return r;
+    await flush(u.uid, last); if (clean) admin.purge(u.uid).catch(() => { }); return r;
   }
   // 玩家的牌局紀錄（法規要求可查詢）
   const history = async u => { key(u.uid); return Object.values(await store.get('hist/' + u.uid) || {}).sort((a, b) => b.t - a.t).slice(0, 500) };
   // ---- 儲值 ----
+  const status = async (u, a) => { const o = isId(a.id) && await store.get('orders/' + a.id); if (!o || o.uid !== u.uid) fail('沒有這張訂單'); return { st: o.st, dia: o.dia } };
   async function order(u, a) {
     if (!cfg.pay.on) fail('儲值還沒開放'); if (!u.google) fail('要用 Google 登入才能儲值', 'google');
     const p = cfg.packs.find(x => x.id === a.pack && x.on); if (!p) fail('沒有這個方案');
-    const id = newId(); await store.set('orders/' + id, { id, uid: u.uid, pack: p.id, ntd: p.ntd, dia: p.dia, t: now(), st: 'new' }); return { id, ntd: p.ntd, dia: p.dia };
+    const id = newId(), o = { id, uid: u.uid, pack: p.id, ntd: p.ntd, dia: p.dia, t: now(), st: 'new' }; await store.set('orders/' + id, o); return { id, ntd: p.ntd, dia: p.dia, t: o.t };
   }
   // 以下只能由伺服器端呼叫（金流通知、站長工具），不能接到玩家的請求
   // 訂單狀態只會往前走（new → paid → refund），重試時也會把沒寫完的狀態補上
@@ -127,6 +137,6 @@ module.exports = function makeCore({ store, cfg, now = Date.now, rnd = randomInt
       return { doc: { ...A, gold: 0, free: 0, own: {}, rounds: {}, shoes: {}, req: [], log: [], out: [] } } });
     await store.del('hist/' + u.uid); return { ok: true };
   }
-  return { call, history, order, erase, admin };
+  return { call, history, order, status, erase, admin };
 };
 module.exports.Err = Err;

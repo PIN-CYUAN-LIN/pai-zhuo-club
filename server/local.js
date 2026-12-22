@@ -1,9 +1,10 @@
-// 本機測試：node server/local.js [--pay]，打開 http://127.0.0.1:8797
+// 本機測試：node server/local.js [--pay] [--ecpay]（--ecpay 會跳到綠界的測試付款頁，但通知進不來本機），打開 http://127.0.0.1:8797
 // 只聽本機。資料放記憶體，關掉就沒了。身分直接相信瀏覽器給的編號，所以絕對不能拿去上線。
 const http = require('http'), fs = require('fs'), path = require('path');
-const cfg = structuredClone(require('./config')); if (process.argv.includes('--pay')) cfg.pay.on = true;
+const cfg = structuredClone(require('./config')); if (process.argv.includes('--pay') || process.argv.includes('--ecpay')) cfg.pay.on = true;
 const core = require('./core')({ store: require('./memstore')(), cfg });
-const run = require('./http')(core, req => { const [uid, g] = (req.headers['x-dev-user'] || '').split(':'); return uid ? { uid, google: g === '1' } : null });
+const run = require('./http')(core, req => { const [uid, g] = (req.headers['x-dev-user'] || '').split(':'); return uid ? { uid, google: g === '1' } : null },
+  process.argv.includes('--ecpay') ? o => require('./ecpay').form(o, { ...require('./ecpay').TEST, notify: 'https://example.com/notify', back: 'http://127.0.0.1:8797/#skins' }) : null);
 const ROOT = path.join(__dirname, '..'), MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', txt: 'text/plain' };
 http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x'), json = (s, o) => { r.writeHead(s, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)) };

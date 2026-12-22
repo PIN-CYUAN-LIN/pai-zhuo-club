@@ -54,7 +54,9 @@ module.exports = {
   },
   // 莊家的底牌在結束前絕對不能送出去
   view(rd, shoe, bal) {
-    return { dl: rd.end ? rd.dl.map(C.card) : [C.card(rd.dl[0]), null], cur: rd.cur, can: rd.end ? {} : can(rd, bal),
-      hands: rd.hands.map(h => ({ c: h.c.map(C.card), t: total(h.c), bet: h.bet, res: h.res || '', net: h.net || 0, done: !!h.done })) };
+    // 再要一張爆掉的機率：沒看過的牌（牌靴加莊家底牌）一起算，不會透露底牌
+    const h = !rd.end && rd.hands[rd.cur], pool = h ? shoe.concat(rd.dl[1]) : [], bust = h ? Math.round(pool.filter(c => total(h.c.concat(c)) > 21).length / pool.length * 100) : 0;
+    return { dl: rd.end ? rd.dl.map(C.card) : [C.card(rd.dl[0]), null], cur: rd.cur, bust, can: rd.end ? {} : can(rd, bal),
+      hands: rd.hands.map(h => ({ c: h.c.map(C.card), t: total(h.c), bet: h.bet, res: h.res || '', net: h.net || 0, done: !!h.done, split: !!h.split, sa: !!h.sa })) };
   }
 };

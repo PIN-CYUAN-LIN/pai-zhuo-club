@@ -1,6 +1,6 @@
 // ===== 射龍門 =====
 (()=>{
-const H=Hub,ANTE=10;
+const H=Hub;let ANTE=10;
 const css=`
 .g-dragon .felt{--f1:#6e2a23;--f2:#4f1d19;padding:16px 12px}
 .g-dragon .row3{display:grid;grid-template-columns:1fr 1.1fr 1fr;align-items:center;justify-items:center;gap:6px;margin-top:10px;--cw:min(24vw,96px)}
@@ -36,13 +36,25 @@ const val=c=>c.r===14?1:c.r;
 function fresh(){return{deck:H.deck(),posts:[],third:null,phase:'idle',bet:50,log:[],odds:true,msg:''}}
 function draw(){if(st.deck.length<3){st.deck=H.deck();H.toast('牌堆重洗')}return st.deck.pop()}
 function save(){H.store('dragon',{...st,phase:st.phase==='result'?'idle':st.phase})}
-function counts(){const a=val(st.posts[0]),b=val(st.posts[1]),lo=Math.min(a,b),hi=Math.max(a,b);let inn=0,hit=0,ab=0,be=0,sm=0;const n=st.deck.length;
+// ---- 伺服器發牌（Gem.on）：牌、機率、輸贏都由伺服器給，這裡只負責演出 ----
+const srv=()=>window.Gem&&Gem.on,T=()=>Gem.me.tables.dragon;let wait=false;
+// 這局最多能押多少：伺服器要求餘額夠付最壞情況（撞柱兩倍、三條三倍）
+const cap=()=>{const W=Math.max(0,H.wallet.get());if(!srv()||!Gem.me)return W;const k=st.phase==='bet'?(counts().pair?3:2):1;return Math.min(T().max,Math.floor(W/k/10)*10)};
+async function ask(name,a){if(wait)return null;wait=true;const my=st;try{const r=await Gem.table(name,{game:'dragon',...a});return alive&&st===my?r:(late(r),null)}
+  catch(e){if(alive&&st===my){H.toast(e.message);if(['net','server','gone','open'].includes(e.code))boot()}return null}finally{wait=false}}
+// 回來時人已經離開這桌：輸贏照記
+function late(r){if(r.done){const n=r.net+ANTE;H.wallet.add(n,'dragon','離開後結算',{done:1});H.played('dragon',r.net)}Gem.release()}
+// 進桌：連上伺服器，有沒打完的那局就接著打
+async function boot(){const my=st;Gem.gate(root,'',boot);const err=await Gem.ready();if(!alive||st!==my||(NET&&NET.on))return;if(err){Gem.gate(root,err,boot);return}
+  ANTE=T().ante;const r=Gem.me.rounds.dragon;st.pend=null;st.third=null;st.res3=null;st.msg='';if(r){st.posts=r.posts;st.o=r.odds;st.rid=r.id;st.phase='bet'}else{st.posts=[];st.phase='idle'}render()}
+function counts(){if(srv()){const [a,b]=st.posts.map(val);return{lo:Math.min(a,b),hi:Math.max(a,b),pair:a===b,...st.o}}
+  const a=val(st.posts[0]),b=val(st.posts[1]),lo=Math.min(a,b),hi=Math.max(a,b);let inn=0,hit=0,ab=0,be=0,sm=0;const n=st.deck.length;
   for(const c of st.deck){const r=val(c);if(r>lo&&r<hi)inn++;if(r===lo||r===hi)hit++;if(r>lo)ab++;if(r<lo)be++;if(r===lo)sm++}
   return{lo,hi,n,inn,hit,ab,be,sm,pair:lo===hi}}
 const pct=(a,n)=>n?Math.round(a/n*100)+'%':'—';
 function render(anim){
   const W=H.wallet.get(),p=st.posts.length===2?st.posts.slice().sort((a,b)=>val(a)-val(b)):st.posts,c=st.phase==='bet'?counts():null;
-  st.bet=Math.max(10,Math.min(st.bet,Math.max(10,W)));st.bet=Math.round(st.bet/10)*10;
+  st.bet=Math.max(10,Math.min(st.bet,Math.max(10,cap())));st.bet=Math.round(st.bet/10)*10;
   let gate='',odds='',acts='';
   if(st.phase==='idle'){gate=st.msg||`每局底注 ${ANTE}，看完兩根門柱再決定射不射`;acts=`<button class="btn b1" id="deal" style="width:100%;margin-top:12px">發牌（底注 ${ANTE}）</button><button class="b3" id="online" style="width:100%;margin-top:8px">連線對戰（配對或開房）</button>`}
   else if(st.phase==='bet'){
@@ -56,13 +68,13 @@ function render(anim){
   }else if(st.phase==='flip'){gate=st.msg;acts=`<button class="btn b1" id="flipB" style="width:100%;margin-top:12px">翻開！</button>`}
   else{gate=st.msg;acts=`<button class="btn b2" id="next" style="width:100%;margin-top:12px">下一局</button>`}
   const on3=!!(sc3&&T3());
-  root.innerHTML=`<div class="felt${on3?' t3':''}" id="tb"><span class="dk">牌堆 ${st.deck.length}</span>${SES.n?`<span class="ses">這次進桌 <b class="${SES.net>0?'up':SES.net<0?'dn':''}">${H.sgn(SES.net)}</b> · ${SES.n} 局${SES.streak>=2?` · 連贏 ${SES.streak}`:''}</span>`:''}
+  root.innerHTML=`<div class="felt${on3?' t3':''}" id="tb"><span class="dk">${srv()?(st.o?`牌堆 ${st.o.n}`:''):`牌堆 ${st.deck.length}`}</span>${SES.n?`<span class="ses">這次進桌 <b class="${SES.net>0?'up':SES.net<0?'dn':''}">${H.sgn(SES.net)}</b> · ${SES.n} 局${SES.streak>=2?` · 連贏 ${SES.streak}`:''}</span>`:''}
     ${on3?'<div class="d3" id="d3"></div>':`<div class="row3"><div>${p[0]?H.card(p[0],anim==='deal'?'deal':''):'<div class="slot"></div>'}</div><div class="mid">${st.third?H.card(st.third,anim==='shoot'?'flip3d':''):st.phase==='flip'?`<span id="flipC" style="cursor:pointer;display:inline-block" class="pulse">${H.card(null,'deal')}</span>`:'<div class="slot"></div>'}</div><div>${p[1]?H.card(p[1],anim==='deal'?'deal':''):'<div class="slot"></div>'}</div></div>`}
     <div class="gate">${gate}</div><div class="odds">${st.odds?odds:''}</div><div class="bigban"></div></div>
-    <div class="panel" style="margin-top:12px">${H.betBar('dBet',st.bet,`下注（上限 ${H.fmt(Math.max(0,W))}）`)}${acts}</div>
+    <div class="panel" style="margin-top:12px">${H.betBar('dBet',st.bet,`下注（上限 ${H.fmt(cap())}）`)}${acts}</div>
     <div class="tog"><label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)"><input type="checkbox" id="oddsT" ${st.odds?'checked':''} style="width:20px;height:20px"> 顯示機率（依剩下的牌即時算）</label>${window.Hub3D&&Hub3D.supported?`<button class="b3" id="t3t" style="margin-left:auto">3D 牌桌：${T3()?'開':'關'}</button>`:''}</div>
     <div class="log"><ul>${st.log.map(l=>`<li><span>${l.t}</span><span class="${l.d>0?'pos':l.d<0?'neg':''}" style="font-weight:700">${H.sgn(l.d)}</span></li>`).join('')}</ul></div>
-    <p class="mut" style="font-size:13px">進門贏注額；門外輸注額；撞柱賠兩倍。兩柱同點改猜大小，三條賠三倍。A 算 1。撞柱和三條照倍數賠，賠的可能比下注多，籌碼不夠時會變負數。</p>`;
+    <p class="mut" style="font-size:13px">進門贏注額；門外輸注額；撞柱賠兩倍。兩柱同點改猜大小，三條賠三倍。A 算 1。${srv()?'撞柱和三條照倍數賠，所以下注上限會留到夠賠最壞的情況。':'撞柱和三條照倍數賠，賠的可能比下注多，籌碼不夠時會變負數。'}</p>`;
   // 發牌前、結算後都能先調好下注額；只有翻牌那一下不能改
   root.querySelectorAll('[data-bb],[data-chip]').forEach(b=>b.disabled=st.phase==='flip');
   if(on3){sc3.attach(root.querySelector('#d3'));sync3(anim)}
@@ -79,15 +91,22 @@ function sync3(){const p=st.posts.length===2?st.posts.slice().sort((a,b)=>val(a)
   if(st.phase==='result'&&st.res3){if(st.res3.d>0){chips.push({id:'bet',v:st.res3.bet,x:-.5,z:1.45},{id:'win',v:st.res3.d,x:.5,z:1.45,from:{x:0,z:-2.7}})}}
   sc3.syncChips(chips);
   let band=false;if(st.phase==='bet'&&p.length===2){const c=counts();band=!c.pair&&c.hi-c.lo>1}sc3.band(band,0,1.9,-.25,1.9)}
+// 連線中或連線牌桌時不要重畫單機畫面
+const ok2=()=>!(NET&&NET.on)&&(!srv()||(Gem.me&&!root.querySelector('.gemw')));
 function start3(){if(!window.Hub3D||!Hub3D.enabled()||sc3||t3fail)return;
   Hub3D.load().then(()=>{if(sc3)return;try{sc3=Hub3D.table({felt:'#7a2f27',w:6.4,d:4.4,label:'射龍門 · 進門贏注額 · 撞柱賠兩倍 · 三條賠三倍',
-      onPick:id=>{if(id==='t'&&st.phase==='flip')flip()},onLost:()=>{t3fail=true;if(alive)render()}});if(alive)render()}catch(e){t3fail=true}}).catch(()=>{t3fail=true})}
+      onPick:id=>{if(id==='t'&&st.phase==='flip')flip()},onLost:()=>{t3fail=true;if(alive&&ok2())render()}});if(alive&&ok2())render()}catch(e){t3fail=true}}).catch(()=>{t3fail=true})}
 function addLog(t,d){st.log.unshift({t,d});st.log=st.log.slice(0,10)}
-function deal(){if(!H.needChips(ANTE))return;H.wallet.add(-ANTE,'dragon','底注',{open:true});st.posts=[draw(),draw()];st.third=null;st.phase='bet';st.msg='';H.sfx('card');save();render('deal')}
-function pass(){H.played&&H.played('dragon',-ANTE);SES.n++;SES.net-=ANTE;SES.streak=0;addLog(`不射 ${rn(val(st.posts[0]))}・${rn(val(st.posts[1]))}`,-ANTE);st.msg='放過這局，只付底注';st.phase='result';save();render()}
-function shoot(g){
+async function deal(){if(!H.needChips(ANTE))return;
+  if(srv()){const r=await ask('deal',{rec:0});if(!r)return;H.wallet.add(-ANTE,'dragon','底注',Gem.opt(true));Gem.release();st.posts=r.round.posts;st.o=r.round.odds;st.rid=r.round.id;st.third=null;st.phase='bet';st.msg='';H.sfx('card');save();render('deal');return}
+  H.wallet.add(-ANTE,'dragon','底注',{open:true});st.posts=[draw(),draw()];st.third=null;st.phase='bet';st.msg='';H.sfx('card');save();render('deal')}
+async function pass(){if(srv()){const r=await ask('play',{round:st.rid,a:'pass',rec:ANTE});if(!r)return;Gem.release()}
+  H.played&&H.played('dragon',-ANTE);SES.n++;SES.net-=ANTE;SES.streak=0;addLog(`不射 ${rn(val(st.posts[0]))}・${rn(val(st.posts[1]))}`,-ANTE);st.msg='放過這局，只付底注';st.phase='result';save();render()}
+async function shoot(g){
   const c=counts(),W=H.wallet.get();if(st.bet>W){H.needChips(st.bet);return}
-  const t=draw(),r=val(t),bet=st.bet;st.third=t;let m,msg;
+  if(srv()&&st.bet>cap()){H.toast(`籌碼不夠賠最壞的情況（${H.fmt((c.pair?3:2)*st.bet)}），這局只能不射`);return}
+  const bet=st.bet;let t;if(srv()){const x=await ask('play',{round:st.rid,a:g||'shoot',bet,rec:ANTE});if(!x)return;t=x.round.third}else t=draw();
+  const r=val(t);st.third=t;let m,msg;
   if(c.pair){if(r===c.lo){m=-3;msg='三條！賠三倍'}else if((g==='hi')===(r>c.lo)){m=1;msg='猜中了'}else{m=-1;msg='猜錯了'}}
   else{if(r>c.lo&&r<c.hi){m=1;msg='進門！'}else if(r===c.lo||r===c.hi){m=-2;msg='撞柱！賠兩倍'}else{m=-1;msg='射出門外'}}
   // 撞柱、三條照規則賠足倍數（籌碼可能變負，右上角可以補）
@@ -98,7 +117,7 @@ function shoot(g){
 }
 const m3=d=>st._lastBet&&d<=-2*st._lastBet;
 function flip(){const p=st.pend;if(!p)return;st.pend=null;const {d,msg,t}=p;st.third=t;
-  H.wallet.add(d,'dragon',msg.replace(/！.*/,''));H.played&&H.played('dragon',d-ANTE);addLog(p.lg,d-ANTE);SES.n++;SES.net+=d-ANTE;SES.streak=d>0?SES.streak+1:0;
+  H.wallet.add(d,'dragon',msg.replace(/！.*/,''),srv()?Gem.opt():null);if(srv())Gem.release();H.played&&H.played('dragon',d-ANTE);addLog(p.lg,d-ANTE);SES.n++;SES.net+=d-ANTE;SES.streak=d>0?SES.streak+1:0;
   st.res3={d,bet:st._lastBet||st.bet};st.msg=`${msg}　${H.sgn(d)}`;st.phase='result';save();render('shoot');if(sc3&&T3()&&d<0)sc3.shake(m3(d)?.28:.14);
   const big=d>0&&(p.narrow||SES.streak>=3);H.banner(root,msg.split('！')[0],H.sgn(d)+(SES.streak>=3?`　連贏 ${SES.streak}`:''),1300,big);
   H.result(d,st._lastBet||st.bet,{big});if(d<0){H.buzz(m3(d)?[80,40,80,40,120]:[60,40,60]);const tb=root.querySelector('#tb');tb.classList.add('shake');if(m3(d))tb.classList.add('hurt')}
@@ -111,7 +130,7 @@ function netTable(){return H.netTable({game:'dragon',title:'射龍門',seats:6,s
   quit:(g,N)=>{const o=g.ch[N.seat];return o?Math.min(o.bet||0,N.bet||0)+ANTE:g.ph==='bet'&&N.betting()?(N.bet||0)+ANTE:0},quitWhy:'底注和這局的下注算輸',root:()=>root,
   optsHTML:(o,host)=>host?`<p class="mut" style="margin:0 0 6px;font-size:14px">每局下注上限（底注 ${ANTE} 另計）</p><div class="seg">${[1000,5000,20000,100000].map(u=>`<button data-u="${u}" class="${o.max===u?'on':''}">${H.fmt(u)}</button>`).join('')}</div><p class="mut" style="font-size:13px;margin:8px 0 0">每局上桌的人都付底注 ${ANTE}。空位不補電腦，朋友中途進來，下一局就能上桌。</p>`:`<p class="mut" style="margin:0;font-size:14px">每局下注上限 ${H.fmt(o.max)}，底注 ${ANTE}</p>`,
   optsBind:(el,N)=>{el.onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;N.opt.max=+b.dataset.u;N.publish()}},
-  start:netHost,render:netRender,back:()=>{st.phase='idle';st.posts=[];st.third=null;st.msg='';render()}})}
+  start:netHost,render:netRender,back:()=>{if(srv()){boot();return}st.phase='idle';st.posts=[];st.third=null;st.msg='';render()}})}
 async function netHost(N,t){
   let deck=H.deck();const dr=()=>{if(deck.length<3)deck=H.deck();return deck.pop()};
   while(!N.dead(t)){
@@ -177,10 +196,11 @@ H.register({id:'dragon',name:'射龍門',sub:'兩根門柱，射中間',felt:['#
       else if(b.id==='t3t'){Hub3D.setEnabled(!T3());if(T3())start3();render();return}
       else if(b.id==='next'){st.res3=null;st.phase='idle';st.posts=[];st.third=null;st.msg='';save();render()}
       else if(b.dataset.bb){st.bet+=b.dataset.bb==='+'?10:-10;render()}
-      else if(b.dataset.chip){H.betChip(st,b.dataset.chip,H.wallet.get());H.sfx('chip');render()}};
+      else if(b.dataset.chip){H.betChip(st,b.dataset.chip,cap());H.sfx('chip');render()}};
     root.onchange=e=>{if(e.target.id==='oddsT'){st.odds=e.target.checked;save();render()}};
-    render();start3()},
-  online(){if(st.pend)flip();if(st.phase==='bet')pass();NET.open()},
+    wait=false;if(srv())boot();else render();start3()},
+  // 伺服器牌桌沒打完的那局會留著，回來再打
+  online(){if(!srv()){if(st.pend)flip();if(st.phase==='bet')pass()}NET.open()},
   unmount(){if(NET&&NET.on)NET.leave(true);if(st.pend)flip();alive=false;save()},
   key(e){const k=e.key.toLowerCase(),q=s=>root.querySelector(s);const click=s=>{const b=q(s);if(b&&!b.disabled){b.click();return true}};
     if(k===' '||k==='enter')return click('#deal')||click('#flipB')||click('#next')||(st.phase==='bet'&&click('#shoot.btn.b1'));

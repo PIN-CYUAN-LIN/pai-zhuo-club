@@ -2,7 +2,8 @@
 // gold＝籌碼（打牌用），dia＝鑽石（買外觀用）。兩種都只有伺服器能改餘額。
 module.exports = {
   // 收款總開關。金流合約、稅籍、條款都準備好之前維持 false
-  pay: { on: false },
+  // stage：true 走綠界測試環境；method：Credit 只收信用卡，ALL 讓玩家自己選（ATM、超商等）
+  pay: { on: false, stage: true, method: 'Credit', back: 'https://cardroom.live/#skins', notify: 'https://asia-southeast1-pai-zhuo-club.cloudfunctions.net/notify' },
   // 儲值包：ntd 是台幣、dia 是拿到的鑽石（含加贈，退費照剩餘比例算）
   packs: [
     { id: 'p60', ntd: 60, dia: 60, on: true },
@@ -24,6 +25,11 @@ module.exports = {
   // 每日籌碼（跟現在的網站一樣）
   daily: { google: 10000, guest: 2000 },
   start: { google: 10000, guest: 2000 },
+  // 舊籌碼搬進伺服器：一人一次，最多認 max（舊籌碼存在玩家的瀏覽器，可能被改過）
+  move: { on: true, max: 1000000 },
+  // 其他牌局（麻將、大老二、德州、橋牌、所有連線桌）還是在玩家手機上結算，由前端回報輸贏。
+  // 回報可以造假，所以一天淨贏最多認 dayMax；也因為這樣，不要拿籌碼當付費商品的價格。
+  local: { dayMax: 500000 },
   // 鑽石換籌碼：打開就等於賣籌碼，開之前要先問過律師
   exchange: { on: false, goldPerDia: 100 },
   // 伺服器牌桌：cur 是這桌用哪種幣

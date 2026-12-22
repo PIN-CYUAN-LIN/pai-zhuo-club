@@ -54,7 +54,7 @@ function bigRoad(){const cols=[];for(const r of st.road){if(r==='T'){const c=col
 function render(){setTimeout(()=>{if(alive)scrollRoads()},0);
   const r=st.res,bt=st.bets;
   const cnts={B:0,P:0,T:0};st.road.forEach(x=>cnts[x]++);
-  const sc3=window.Hub3D&&Hub3D.get('baccarat',{felt:'#5c3038',w:7.2,d:4.6,label:'閒 PLAYER　·　莊 BANKER　·　和 8 賠 1',onPick:id=>{if(flipWait&&id[0]===st.mine)reveal(id[0],+id.slice(1))}},()=>{if(alive)render()});
+  const sc3=window.Hub3D&&Hub3D.get('baccarat',{felt:'#5c3038',w:7.2,d:4.6,label:'閒 PLAYER　·　莊 BANKER　·　和 8 賠 1',onPick:id=>{if(flipWait&&id[0]===st.mine)reveal(id[0],+id.slice(1))}},()=>{if(alive&&ready2())render()});
   root.innerHTML=`<div class="felt${sc3?' t3':''}">${sc3?`<div class="sides3"><span class="${r&&r.w==='P'?'win':''}">閒 <b>${pts(st.p)}</b></span><span class="${r&&r.w==='B'?'win':''}">莊 <b>${pts(st.b)}</b></span></div><div class="d3" id="d3"></div>`:`<div class="sides">
     <div class="side p ${r&&r.w==='P'?'win':''}"><h3>閒 <span class="pt">${pts(st.p)}</span></h3><div class="cards">${st.p.map((c,i)=>cardH('p',c,i)).join('')}</div></div>
     <div class="side b ${r&&r.w==='B'?'win':''}"><h3>莊 <span class="pt">${pts(st.b)}</span></h3><div class="cards">${st.b.map((c,i)=>cardH('b',c,i)).join('')}</div></div></div>`}
@@ -68,7 +68,7 @@ function render(){setTimeout(()=>{if(alive)scrollRoads()},0);
     <button class="b3" id="online" style="width:100%;margin-top:8px" ${busy?'disabled':''}>連線對戰（配對或開房）</button>
     <div class="roads"><div class="rlab">大路</div><div class="bigrd" id="bigR">${bigRoad()}</div><div class="rlab">珠盤路</div><div class="road" id="beadR">${st.road.slice(-72).map(x=>`<i class="${x}">${{B:'莊',P:'閒',T:'和'}[x]}</i>`).join('')}</div></div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:var(--mut)"><input type="checkbox" id="sqT" ${st.sq!==false?'checked':''} style="width:20px;height:20px"> 自己咪牌（押哪邊就由你翻哪邊的牌）</label>
-    ${window.Hub3D?`<div class="row" style="margin-top:8px">${Hub3D.toggleHTML()}</div>`:''}<div class="stat"><span>莊 ${cnts.B}</span><span>閒 ${cnts.P}</span><span>和 ${cnts.T}</span><span>牌靴剩 ${st.shoe.length} 張</span></div>
+    ${window.Hub3D?`<div class="row" style="margin-top:8px">${Hub3D.toggleHTML()}</div>`:''}<div class="stat"><span>莊 ${cnts.B}</span><span>閒 ${cnts.P}</span><span>和 ${cnts.T}</span>${srv()?(shoeN==null?'':`<span>牌靴剩 ${shoeN} 張</span>`):`<span>牌靴剩 ${st.shoe.length} 張</span>`}</div>
     <p class="mut" style="font-size:13px">點下方籌碼選面額，再點桌上的位置下注。押莊贏抽 5% 佣金，只抽整數（押 10 不抽、押 50 抽 2）。開和時押莊、閒的錢退回。補牌照標準百家樂規則自動進行。</p>`;
   if(sc3){sc3.attach(root.querySelector('#d3'));
     // 閒在左、莊在右；第三張補牌橫放；蓋著的牌等你點開
@@ -77,30 +77,41 @@ function render(){setTimeout(()=>{if(alive)scrollRoads()},0);
     sc3.syncCards(L);sc3.band(!!(r&&r.w!=='T'),r&&r.w==='P'?-1.92:1.92,2.8,.2,3.4)}
 }
 let pend=null,flipWait=null;
+// ---- 伺服器發牌（Gem.on）：整局結果由伺服器給，這裡只負責翻牌 ----
+const srv=()=>window.Gem&&Gem.on,most=()=>srv()&&Gem.me?Math.min(Gem.me.tables.baccarat.max,H.wallet.get()):Math.max(0,H.wallet.get());let shoeN=null;
+async function boot(){const my=st;Gem.gate(root,'',boot);const err=await Gem.ready();if(!alive||st!==my||(NET&&NET.on))return;err?Gem.gate(root,err,boot):render()}
+const ready2=()=>!(NET&&NET.on)&&!root.querySelector('.gemw');
+// 押不下去時：是籌碼不夠還是超過這桌上限
+const over=n=>{if(n>H.wallet.get())H.needChips(n);else H.toast(`這桌一局最多下 ${H.fmt(most())}`)};
 function settle(){if(!pend)return;const p=pend;pend=null;
-  if(p.back)H.wallet.add(p.back,'baccarat',{P:'閒贏',B:'莊贏',T:'和局'}[p.w]);H.played&&H.played('baccarat',p.net);
+  if(p.back)H.wallet.add(p.back,'baccarat',{P:'閒贏',B:'莊贏',T:'和局'}[p.w],srv()?Gem.opt():null);if(srv())Gem.release();H.played&&H.played('baccarat',p.net);
   st.road.push(p.w);st.road=st.road.slice(-120);st.bets={};busy=false;save();return p}
 function reveal(side,i){if(i==null)st[side].forEach(c=>c._h=false);else if(st[side][i])st[side][i]._h=false;
   H.sfx('card');H.buzz(15);render();if(!st[side].some(c=>c._h)&&flipWait)flipWait()}
 async function scrollRoads(){for(const id of['bigR','beadR']){const e=root.querySelector('#'+id);if(e)e.scrollLeft=e.scrollWidth}}
 async function deal(){
   const total=sum(st.bets);if(!total||busy)return;if(!H.needChips(total))return;
-  busy=true;st.hist=[];H.wallet.add(-total,'baccarat','下注',{open:true});st.last={...st.bets};
+  let got=null;const my=st;
+  if(srv()){if(total>most()){over(total);return}busy=true;st.p=[];st.b=[];st.res=null;st.ann='';render();
+    try{got=await Gem.table('deal',{game:'baccarat',bets:{...st.bets},rec:0})}catch(e){if(alive&&st===my){busy=false;H.toast(e.message);['net','server'].includes(e.code)?boot():render()}return}
+    shoeN=got.round.n;if(!alive||st!==my){H.wallet.add(got.net,'baccarat','離開後結算',{done:1});H.played('baccarat',got.net);Gem.release();return}}
+  busy=true;st.hist=[];H.wallet.add(-total,'baccarat','下注',got?Gem.opt(true):{open:true});st.last={...st.bets};
   // 先把整局算完，再慢慢翻牌；中途離開也會照結果結算
-  const P=[draw(),null,draw()],B=[draw(),null,draw()];const ph=[P[0],P[2]],bh=[B[0],B[2]];
+  const G=got&&got.round,P=G?[G.p[0],null,G.p[1]]:[draw(),null,draw()],B=G?[G.b[0],null,G.b[1]]:[draw(),null,draw()];const ph=[P[0],P[2]],bh=[B[0],B[2]];
+  const third=side=>G?G[side][2]:draw();
   const seq=[['p',P[0]],['b',B[0]],['p',P[2]],['b',B[2]]];
   let pt=tot(ph),bt=tot(bh),p3=null;
   if(pt<8&&bt<8){
-    if(pt<=5){const c=draw();ph.push(c);seq.push(['p',c]);p3=pv(c)}
+    if(pt<=5){const c=third('p');ph.push(c);seq.push(['p',c]);p3=pv(c)}
     bt=tot(bh);let bd;if(p3===null)bd=bt<=5;else bd=bt<=2||(bt===3&&p3!==8)||(bt===4&&p3>=2&&p3<=7)||(bt===5&&p3>=4&&p3<=7)||(bt===6&&(p3===6||p3===7));
-    if(bd){const c=draw();bh.push(c);seq.push(['b',c])}
+    if(bd){const c=third('b');bh.push(c);seq.push(['b',c])}
   }
   const Pt=tot(ph),Bt=tot(bh),w=Pt>Bt?'P':Bt>Pt?'B':'T';
   const hits=[w];if(ph[0].r===ph[1].r)hits.push('PP');if(bh[0].r===bh[1].r)hits.push('BP');
   let back=0;const b=st.bets;
   if(w==='P')back+=(b.P||0)*2;if(w==='B')back+=(b.B||0)*2-Math.floor((b.B||0)*0.05);if(w==='T')back+=(b.T||0)*9+(b.P||0)+(b.B||0);
   if(hits.includes('PP'))back+=(b.PP||0)*12;if(hits.includes('BP'))back+=(b.BP||0)*12;
-  back=Math.floor(back);pend={w,back,net:back-total,hits,Pt,Bt};
+  back=G?got.net+total:Math.floor(back);pend={w,back,net:back-total,hits,Pt,Bt};
   const sq=st.sq!==false&&!!(b.P||b.B),mine=st.mine=(b.B||0)>(b.P||0)?'b':'p',other=mine==='p'?'b':'p',NM={p:'閒',b:'莊'};
   st.p=[];st.b=[];st.res=null;st.ann='發牌';render();
   const put=async(side,c)=>{c._n=1;c._h=true;st[side].push(c);H.sfx('card');render();delete c._n;await H.sleep(380)};
@@ -125,7 +136,7 @@ function netTable(){return H.netTable({game:'baccarat',title:'百家樂',seats:6
   defaultOpt:{max:5000},stake:v=>v&&sum(v),lim:(o,bet)=>({lose:bet,win:12*bet}),quit:(g,N)=>g.ph==='bet'?(N.betting()?N.bet:0):sum(g.bets[N.seat]||{}),quitWhy:'這局的下注算輸',root:()=>root,
   optsHTML:(o,host)=>host?`<p class="mut" style="margin:0 0 6px;font-size:14px">每局下注上限</p><div class="seg">${[1000,5000,20000,100000].map(u=>`<button data-u="${u}" class="${o.max===u?'on':''}">${H.fmt(u)}</button>`).join('')}</div><p class="mut" style="font-size:13px;margin:8px 0 0">空位不補電腦，朋友中途進來，下一局就能下注。</p>`:`<p class="mut" style="margin:0;font-size:14px">每局下注上限 ${H.fmt(o.max)}</p>`,
   optsBind:(el,N)=>{el.onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;N.opt.max=+b.dataset.u;N.publish()}},
-  start:netHost,render:netRender,back:()=>{st.p=[];st.b=[];st.res=null;render()}})}
+  start:netHost,render:netRender,back:()=>{st.p=[];st.b=[];st.res=null;srv()?boot():render()}})}
 async function netHost(N,t){
   let shoe=H.deck(8);const dr=()=>{if(shoe.length<14)shoe=H.deck(8);return shoe.pop()};let road=[];
   while(!N.dead(t)){
@@ -198,12 +209,12 @@ H.register({id:'baccarat',name:'百家樂',sub:'押莊押閒，看路下注',fel
       if(b.dataset.c){st.chip=+b.dataset.c;render()}
       else if(b.id==='openAll'){if(flipWait)reveal(st.mine)}
       else if(b.dataset.spot&&!busy){if(st.res){st.res=null;st.p=[];st.b=[]}const k=b.dataset.spot;st.bets[k]=(st.bets[k]||0)+st.chip;(st.hist=st.hist||[]).push([k,st.chip]);
-        if(sum(st.bets)>Math.max(0,H.wallet.get())){st.bets[k]-=st.chip;if(!st.bets[k])delete st.bets[k];H.needChips(sum(st.bets)+st.chip);return}H.sfx('chip');render()}
+        if(sum(st.bets)>most()){st.hist.pop();st.bets[k]-=st.chip;if(!st.bets[k])delete st.bets[k];over(sum(st.bets)+st.chip);return}H.sfx('chip');render()}
       else if(b.id==='clr'){st.bets={};st.hist=[];render()}
       else if(b.id==='undo'){const x=(st.hist||[]).pop();if(x){st.bets[x[0]]-=x[1];if(st.bets[x[0]]<=0)delete st.bets[x[0]]}render()}
-      else if(b.id==='re'){if(sum(st.last)>Math.max(0,H.wallet.get())){H.needChips(sum(st.last));return}st.bets={...st.last};st.hist=Object.entries(st.last).map(([k,v])=>[k,v]);render()}
+      else if(b.id==='re'){if(sum(st.last)>most()){over(sum(st.last));return}st.bets={...st.last};st.hist=Object.entries(st.last).map(([k,v])=>[k,v]);render()}
       else if(b.id==='go')deal()};
-    render()},
+    srv()?boot():render()},
   online(){NET.open()},
   unmount(){alive=false;if(NET&&NET.on)NET.leave(true);settle();st.p=[];st.b=[];st.res=null;busy=false;save()}
 });

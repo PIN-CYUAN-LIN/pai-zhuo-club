@@ -31,5 +31,5 @@ module.exports = {
     const h = play(() => x.shoe.pop()), r = payback(h, bets);
     return { round: { ...h, bets, w: r.w, hits: r.hits }, take: sum, give: r.back, done: true, stake: sum, detail: { ...h, bets, w: r.w } };
   },
-  view(rd) { return { p: rd.p.map(C.card), b: rd.b.map(C.card), Pt: tot(rd.p), Bt: tot(rd.b), w: rd.w, hits: rd.hits, bets: rd.bets } }
+  view(rd, shoe) { return { n: shoe.length, p: rd.p.map(C.card), b: rd.b.map(C.card), Pt: tot(rd.p), Bt: tot(rd.b), w: rd.w, hits: rd.hits, bets: rd.bets } }
 };
