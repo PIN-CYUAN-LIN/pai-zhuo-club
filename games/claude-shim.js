@@ -83,10 +83,10 @@
           await A.signInWithCredential(au, cred); return 'switched' }
       },
       signOut: () => A.signOut(au),
-      // 每日籌碼：d 是台灣日期的起點、n 是累計領取次數；「一天一次」由資料庫規則把關，不看手機時間
+      // 每日籌碼：d 是台灣日期的起點、n 是累計領取次數、a 是當天領到的金額（Google 10000、訪客 2000）；「一天一次」由資料庫規則把關，不看手機時間
       async grant(){ const s = await F.get(F.ref(db, 'store/grants/' + env.uid)); return s.val() },
       now: () => new Promise(r => F.onValue(F.ref(db, '.info/serverTimeOffset'), s => r(Date.now() + (s.val() || 0)), { onlyOnce: true })),
-      claim(d, n){ return F.set(F.ref(db, 'store/grants/' + env.uid), { d, n, t: F.serverTimestamp() }) }
+      claim(d, n, a){ return F.set(F.ref(db, 'store/grants/' + env.uid), { d, n, a, t: F.serverTimestamp() }) }
     };
   }
 

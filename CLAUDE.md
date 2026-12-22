@@ -24,8 +24,8 @@
 - 資料：`db.doc(path)` 對應 `store/<path>` = `{d: JSON 字串}`；排行榜讀 `store/players`。
 - 內容一律存成 JSON 字串，因為 Realtime Database 會吃掉空陣列、不收 undefined。
 - 安全規則在 `database.rules.json`，改了要貼到 Firebase 主控台的 Realtime Database →「規則」發布。
-- 帳號：先用匿名（訪客）登入，可以綁定 Google（`claude.use('account')`，綁定後 uid 不變、進度留著）。訪客能玩單機、開房和配對；登入後才能領每日籌碼、上排行榜、跨裝置。
-- 每日籌碼：`store/grants/<uid>` = `{d, n, t}`，一天一次（台灣時間換日）由資料庫規則擋，金額是 index.html 的 `DAILY`。
+- 帳號：進遊戲前要登入，Google 或訪客二選一（選擇記在 localStorage 的 `clublogin`）。技術上一打開就先有匿名帳號，訪客登入就是沿用它；之後綁定 Google（`claude.use('account')`）uid 不變、進度留著。
+- 每日籌碼：`store/grants/<uid>` = `{d, n, a, t}`，Google 10,000、訪客 2,000，一天一次（台灣時間換日）和金額都由資料庫規則擋；當天訪客領過再綁 Google 可補差額。金額是 index.html 的 `DAILY`，改的時候 `database.rules.json` 要一起改並發布。
 - 賽季重設：index.html 的 `SEASON` 加 1，所有人的籌碼、累計投入、紀錄就回到起始值（局數勝率保留，舊值在 `S.old`），排行榜只列同一季的人。
 - 籌碼輸贏仍在前端算，懂程式的人還是能改自己的籌碼。要賣籌碼或做有價獎勵之前，一定要先把結算搬到伺服器端。
 

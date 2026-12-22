@@ -1953,3 +1953,12 @@ input::placeholder {
 .gbtn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:0 20px;border-radius:12px;border:1px solid #cdbfa3;background:#f7f0e1;color:#2b2119;font-weight:700;font-size:15px;cursor:pointer}
 .gbtn:active{transform:translateY(1px)}
 .sheet .gbtn{width:100%}
+
+/* ---------- 登入頁 ---------- */
+.lgb{display:grid;gap:10px}
+.lgb>button{width:100%;min-height:48px}
+.lgp{max-width:460px;margin:0 auto}
+.lgp img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin-bottom:14px}
+.lgp h3{margin:0 0 4px;font-size:22px}
+.lgp>p{margin:0 0 14px}
+.lgp table{margin-top:16px;width:100%}

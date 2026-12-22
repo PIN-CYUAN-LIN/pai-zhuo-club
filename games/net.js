@@ -79,7 +79,7 @@ H.netTable=function(cfg){
       <div style="display:flex;gap:8px;margin-top:10px"><input id="ntCode" inputmode="numeric" maxlength="4" value="${esc(vC)}" placeholder="四位數房號" style="flex:1;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px"><button class="btn b2" data-nj>加入</button></div>
       <div id="ntTables">${tablesHTML(tables)}</div>
       <button class="b3" data-nb style="margin-top:12px">回到單人</button>
-      <p class="mut" style="font-size:12px;margin:10px 0 0">把網址和房號傳給朋友，打開網址輸入房號就能進來，不用註冊。</p></div>`;
+      <p class="mut" style="font-size:12px;margin:10px 0 0">把網址和房號傳給朋友，打開網址、登入後輸入房號就能進來。</p></div>`;
     const nk=()=>H.nick(r.querySelector('#ntNick').value.trim());
     r.querySelector('[data-nm]').onclick=()=>{const n=nk();if(!n){H.toast('先填暱稱');return}match(n)};
     r.querySelector('[data-nh]').onclick=()=>{const n=nk();if(!n){H.toast('先填暱稱');return}host(n)};
