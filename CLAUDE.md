@@ -28,7 +28,7 @@
 - 邀請連結：`#<遊戲>/<四位數房號>`。`route()` 記進 `Hub.invite`，登入後掛載遊戲時呼叫該遊戲的 `online()`，連線入口用 `Hub.takeInvite` 取出後直接 `join`。新遊戲要在 `Hub.register` 給 `online()`。
 - 連線打到一半主動離開要扣籌碼：`netTable` 的 `quit(gs, N)` 回傳金額（不超過 `lim`）、`quitWhy` 是確認視窗的說明；麻將在自己的 `quitAmt()`。扣過的那局（快照的 `rid`＋1）記成已結算，回座也不重複算。斷線、關網頁不扣。
 - 安全規則在 `database.rules.json`，改了要貼到 Firebase 主控台的 Realtime Database →「規則」發布。
-- 帳號：進遊戲前要登入，Google 或訪客二選一（選擇記在 localStorage 的 `clublogin`）。技術上一打開就先有匿名帳號，訪客登入就是沿用它；之後綁定 Google（`claude.use('account')`）uid 不變、進度留著。
+- 帳號：沒登入時，打開網址就先看到登入頁（`loginPage()`），大廳、遊戲都要登入後才看得到（排行榜 `#rank` 例外），Google 或訪客二選一（選擇記在 localStorage 的 `clublogin`）。技術上一打開就先有匿名帳號，訪客登入就是沿用它；之後綁定 Google（`claude.use('account')`）uid 不變、進度留著。
 - 起始籌碼：Google 10,000（`START`）、新訪客 2,000（`START_G`）；訪客存檔帶 `S.gs`，綁 Google 時補 8,000 一次。
 - 每日籌碼：`store/grants/<uid>` = `{d, n, a, t}`，Google 10,000、訪客 2,000，一天一次（台灣時間換日）和金額都由資料庫規則擋；當天訪客領過再綁 Google 可補差額。還沒領時大廳卡片和「＋」紅點會提醒（`paintDue`）。金額是 index.html 的 `DAILY`，改的時候 `database.rules.json` 要一起改並發布。
 - 賽季重設：index.html 的 `SEASON` 加 1，所有人的籌碼、累計投入、紀錄就回到起始值（局數勝率保留，舊值在 `S.old`），排行榜只列同一季的人。

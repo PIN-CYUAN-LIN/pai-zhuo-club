@@ -467,7 +467,7 @@ body::before{background:var(--fiber),radial-gradient(110% 80% at 50% 25%,transpa
 @media(max-width:430px){.logo{font-size:18px!important}.logo::before{width:24px!important;height:24px!important}}
 .logo{gap:8px}.logo::before{content:'';width:28px;height:28px;border-radius:8px;background:url(img/favicon.png) center/cover;box-shadow:0 0 0 1px rgba(240,205,140,.5),0 2px 4px rgba(0,0,0,.5);flex:none}
 </style>
-<link rel="stylesheet" href="theme-v7.css?v=20261222193016">
+<link rel="stylesheet" href="theme-v7.css?v=20261222200226">
 <main id="view" class="page"></main>
 
 <div class="modal" id="addM"><div class="sheet" id="addS"></div></div>
@@ -486,7 +486,7 @@ window.FIREBASE_CONFIG = {
   appId: "1:1072106558756:web:734359a7cdfab686714fb1"
 };
 </script>
-<script src="games/claude-shim.js?v=20261222193016"></script>
+<script src="games/claude-shim.js?v=20261222200226"></script>
 <script>
 {
 // ===== 錢包與大廳 =====
@@ -783,18 +783,21 @@ function route(){
   // 邀請連結 #遊戲/房號：先記著，登入後進那款遊戲時直接入座
   if(code&&GAMES.some(x=>x.id===id))Hub.invite={g:id,c:code};else if(Hub.invite&&Hub.invite.g!==id)Hub.invite=null;
   window.Hub.here&&Hub.here(GAMES.some(x=>x.id===id)?id:null);if(rankUnsub){rankUnsub();rankUnsub=null}
-  if(id==='rank'||id==='me'){document.body.classList.remove('wide');updTop(null);if(cur){try{cur.unmount&&cur.unmount()}catch(e){}cur=null}closeModal();window.scrollTo(0,0);subHeader(id==='rank'?'排行榜':'我的紀錄');id==='rank'?rankPage():mePage();return}const g=GAMES.find(x=>x.id===id);
+  if(id==='rank'||(id==='me'&&logged())){document.body.classList.remove('wide');updTop(null);if(cur){try{cur.unmount&&cur.unmount()}catch(e){}cur=null}closeModal();window.scrollTo(0,0);subHeader(id==='rank'?'排行榜':'我的紀錄');id==='rank'?rankPage():mePage();return}const g=GAMES.find(x=>x.id===id);
   if(cur){try{cur.unmount&&cur.unmount()}catch(e){}cur=null}
   closeModal();window.scrollTo(0,0);
-  if(!g){home();return}
+  if(!g){logged()?home():loginPage();return}
   if(!logged()){loginPage(g);return}
   subHeader(g.name);document.body.classList.add('ingame');document.body.classList.toggle('wide',ONLINE_GAMES.includes(g.id));updTop(g.id);
   const v=$('view');v.innerHTML='';const root=document.createElement('div');root.className='g-'+g.id;v.appendChild(root);
   cur=g;g.mount(root);if(Hub.invite&&g.online)g.online();
 }
-function loginPage(g){document.body.classList.remove('ingame','wide');updTop(null);subHeader(g.name);
-  $('view').innerHTML=`<div class="panel lgp">${COVERS.includes(g.id)?`<img src="img/cover-${g.id}.jpg" alt="" onerror="this.remove()">`:''}<h3>${Hub.invite?`朋友邀你打${g.name}`:'登入後開始玩'}</h3>
+// 沒登入就先看到這頁：從大廳網址進來（沒有 g）或直接點進某款遊戲（有 g）
+function loginPage(g){document.body.classList.remove('ingame','wide');updTop(null);
+  if(g)subHeader(g.name);else{$('topIn').querySelector('.backb')?.remove();$('topIn').querySelector('.gname')?.remove();$('logo').style.display=''}
+  $('view').innerHTML=`<div class="panel lgp">${!g||COVERS.includes(g.id)?`<img src="img/${g?'cover-'+g.id:'hero'}.jpg" alt="" onerror="this.remove()">`:''}<h3>${Hub.invite?`朋友邀你打${g.name}`:'登入後開始玩'}</h3>
     ${Hub.invite?`<p>房號 <b>${Hub.invite.c}</b>，登入後直接入座。</p>`:''}
+    ${g?'':`<p>${GAMES.map(x=>x.name).join('、')}，單人對電腦或開房跟朋友連線。</p>`}
     <p class="mut">選一種方式登入，下次打開不用再登一次。</p>${loginBtns()}
     <table class="rk"><thead><tr><th></th><th>Google</th><th>訪客</th></tr></thead><tbody><tr><td>起始籌碼</td><td>${fmt(START)}</td><td>${fmt(START_G)}</td></tr><tr><td>每日籌碼</td><td>${fmt(DAILY.google)}</td><td>${fmt(DAILY.guest)}</td></tr><tr><td>連線對戰、排行榜</td><td>可以</td><td>可以</td></tr><tr><td>換手機接著玩</td><td>可以</td><td>不行</td></tr></tbody></table>
     <p class="mut" style="font-size:13px;margin:10px 0 0">訪客的進度綁在這個瀏覽器，清掉瀏覽器資料就沒了。之後改用 Google 登入，進度會留著。</p></div>`}
@@ -881,7 +884,7 @@ const ONLINE_GAMES=['mahjong','bigtwo','holdem','bridge'];
 function updTop(id){$('helpTop').style.display=(!id||ONLINE_GAMES.includes(id))?'':'none';
   $('muteTop').innerHTML=mute?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
   $('muteTop').setAttribute('aria-label',mute?'音效已關，點一下打開':'音效開著，點一下關掉')}
-$('muteTop').onclick=()=>{mute=!mute;try{localStorage.setItem('club.mute',mute?'1':'0')}catch(e){}mute?bgmStop():bgmStart();updTop(cur&&cur.id);toast(mute?'音效關閉':'音效打開');if(!cur&&location.hash!=='#rank'&&location.hash!=='#me')home()};
+$('muteTop').onclick=()=>{mute=!mute;try{localStorage.setItem('club.mute',mute?'1':'0')}catch(e){}mute?bgmStop():bgmStart();updTop(cur&&cur.id);toast(mute?'音效關閉':'音效打開');if(!cur&&location.hash!=='#rank'&&location.hash!=='#me')route()};
 $('helpTop').onclick=()=>showHelp();
 // 淺色／深色：記在這台裝置
 function applyTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('club.theme',t)}catch(e){}
@@ -909,15 +912,15 @@ document.addEventListener('visibilitychange',checkVer);window.addEventListener('
 window.Hub.needChips=(n)=>{if(S.chips>=n)return true;toast('籌碼不夠');addSheet();return false};
 }
 </script>
-<script src="games/t3d.js?v=20261222193016"></script>
-<script src="games/net.js?v=20261222193016"></script>
-<script src="games/dragon.js?v=20261222193016"></script>
-<script src="games/mahjong-core.js?v=20261222193016"></script>
-<script src="games/mahjong.js?v=20261222193016"></script>
-<script src="games/baccarat.js?v=20261222193016"></script>
-<script src="games/blackjack.js?v=20261222193016"></script>
-<script src="games/holdem.js?v=20261222193016"></script>
-<script src="games/bigtwo.js?v=20261222193016"></script>
-<script src="games/bridge.js?v=20261222193016"></script>
+<script src="games/t3d.js?v=20261222200226"></script>
+<script src="games/net.js?v=20261222200226"></script>
+<script src="games/dragon.js?v=20261222200226"></script>
+<script src="games/mahjong-core.js?v=20261222200226"></script>
+<script src="games/mahjong.js?v=20261222200226"></script>
+<script src="games/baccarat.js?v=20261222200226"></script>
+<script src="games/blackjack.js?v=20261222200226"></script>
+<script src="games/holdem.js?v=20261222200226"></script>
+<script src="games/bigtwo.js?v=20261222200226"></script>
+<script src="games/bridge.js?v=20261222200226"></script>
 </body>
 </html>
