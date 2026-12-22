@@ -463,7 +463,7 @@ body::before{background:var(--fiber),radial-gradient(110% 80% at 50% 25%,transpa
 @media(max-width:430px){.logo{font-size:18px!important}.logo::before{width:24px!important;height:24px!important}}
 .logo{gap:8px}.logo::before{content:'';width:28px;height:28px;border-radius:8px;background:url(img/favicon.png) center/cover;box-shadow:0 0 0 1px rgba(240,205,140,.5),0 2px 4px rgba(0,0,0,.5);flex:none}
 </style>
-<link rel="stylesheet" href="theme-v7.css?v=20261222d">
+<link rel="stylesheet" href="theme-v7.css?v=20261222173735">
 <main id="view" class="page"></main>
 
 <div class="modal" id="addM"><div class="sheet" id="addS"></div></div>
@@ -482,7 +482,7 @@ window.FIREBASE_CONFIG = {
   appId: "1:1072106558756:web:734359a7cdfab686714fb1"
 };
 </script>
-<script src="games/claude-shim.js?v=20261222d"></script>
+<script src="games/claude-shim.js?v=20261222173735"></script>
 <script>
 {
 // ===== 錢包與大廳 =====
@@ -642,7 +642,9 @@ const growth=(c,i)=>i>0?(c-i)/i:0;
 // ---- 雲端（排行榜）----
 const CL={db:null,uid:null,ready:false,tm:null,decided:false,acct:'local'};
 (async()=>{await new Promise(r=>setTimeout(r,0));try{if(!window.claude||!window.claude.use)return;const [db,user,ac]=await Promise.all([window.claude.use('db'),window.claude.use('user'),window.claude.use('account')]);
-  if(!db||!user)return;const uid=await user.id();if(!uid)return;CL.db=db;CL.uid=uid;CL.ready=true;CL.ac=ac;CL.google=!!(ac&&ac.google());if(CL.google)setLogin('google');else if(logged()==='google')setLogin(null);startAcct();if(!cur&&location.hash!=='#rank')route();if(location.hash==='#rank')route()}catch(e){}})();
+  if(!db||!user)return;const uid=await user.id();if(!uid)return;CL.db=db;CL.uid=uid;CL.ready=true;CL.ac=ac;CL.google=!!(ac&&ac.google());if(CL.google)setLogin('google');else if(logged()==='google')setLogin(null);startAcct();
+  // 記著登入過、但登入其實已經失效：已經進遊戲的也要退回登入頁
+  if(cur?!logged():location.hash!=='#rank')route();if(location.hash==='#rank')route()}catch(e){}})();
 // ---- 帳號進度：錢包、紀錄、各遊戲的存檔都跟著雲端帳號走（訪客是 Firebase 匿名帳號、綁在這個瀏覽器；登入後綁 Google） ----
 const DEV=Math.random().toString(36).slice(2,9);
 function localPack(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('club.')&&k!==KEY)o[k]=localStorage.getItem(k)}}catch(e){}return o}
@@ -687,12 +689,14 @@ async function signIn(){
   if(INAPP){const line=/\bLine\//i.test(navigator.userAgent);
     if(line){const u=new URL(location.href);u.searchParams.set('openExternalBrowser','1');location.href=u.href;return false}
     modal('<h3>請用瀏覽器打開</h3><p style="font-size:15px">Google 不允許在這個 App 的內建瀏覽器登入。點右上角選單，選「用瀏覽器開啟」，再登入一次。</p><div class="btnrow"><button class="btn b2 full" data-close>知道了</button></div>');return false}
+  CL.busy=true;
   try{const r=await CL.ac.signIn(()=>ask('這個帳號已經有進度',`這個 Google 帳號以前玩過，登入後會換成它原本的籌碼和紀錄。這台裝置目前的訪客進度（${fmt(S.chips)} 籌碼）不會合併，會消失。`,'改用原本的進度'));
     if(r==='switched'){resetLocal('google');return true}
     if(r==='linked'){CL.google=true;setLogin('google');const gs=S.gs;if(gs){delete S.gs;wallet.add(START-START_G,'','Google 起始籌碼')}showWallet();pushAcct(true);cloudSync(true);toast(gs?`登入成功，補發起始籌碼 ${fmt(START-START_G)}`:'登入成功，進度都留著');refreshPage();return true}
   }catch(e){const c=e&&e.code||'';
     if(/popup-closed|cancelled-popup|user-cancelled/.test(c))return false;
     toast(c==='auth/popup-blocked'?'瀏覽器擋住了登入視窗，請允許彈出視窗':c==='auth/operation-not-allowed'?'Google 登入還沒開放':'登入失敗，等一下再試')}
+  finally{CL.busy=false}
   return false}
 async function signOut(){if(!await ask('登出？','進度會留在你的 Google 帳號，下次登入就回來。這台裝置要重新登入才能玩。','登出'))return;
   try{await CL.db.doc('data/users/'+CL.uid+'/state').set({S,store:localPack(),t:S.t||Date.now(),dev:DEV})}catch(e){toast('進度還沒備份成功，先不登出，確認網路後再試');return}
@@ -874,18 +878,31 @@ $('themeTop').onclick=()=>applyTheme(document.documentElement.dataset.theme==='d
 document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;if(document.querySelector('.modal.on'))return;if(cur&&cur.key){if(cur.key(e))e.preventDefault()}});
 window.addEventListener('hashchange',route);
 window.addEventListener('DOMContentLoaded',()=>{showWallet();route();if(NEW_SEASON)toast('新賽季開始，籌碼重設回 '+fmt(S.inv))});
+// ---- 自動更新：version.txt 跟這頁的版本不同，就在大廳重新載入（牌局、登入、打字中都不打斷）----
+const VER=(document.querySelector('script[src*="claude-shim.js"]').src.match(/[?&]v=(\w+)/)||[])[1];
+let newVer=null,verAt=0;
+{const u=new URL(location.href);if(u.searchParams.has('v')){const ok=u.searchParams.get('v')===VER;u.searchParams.delete('v');history.replaceState(null,'',u.href);if(ok)setTimeout(()=>toast('已更新到最新版'),600)}}
+function applyUpdate(){if(!newVer||cur||CL.busy||document.querySelector('.modal.on')||/^(INPUT|TEXTAREA)$/.test((document.activeElement||{}).tagName))return;
+  // 剛試過同一版就先等一分鐘，避免伺服器還沒換好時一直重新載入
+  try{const [v,t]=(sessionStorage.getItem('upd')||'').split('|');if(v===newVer&&Date.now()-t<60000)return;sessionStorage.setItem('upd',newVer+'|'+Date.now())}catch(e){return}
+  const u=new URL(location.href);u.searchParams.set('v',newVer);location.replace(u.href)}
+async function checkVer(){if(!VER||document.hidden)return;if(Date.now()-verAt>20000){verAt=Date.now();
+    try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(r.ok){const v=(await r.text()).trim();newVer=/^\w{8,20}$/.test(v)&&v!==VER?v:null}}catch(e){}}
+  applyUpdate()}
+setInterval(checkVer,60000);setTimeout(checkVer,1500);
+document.addEventListener('visibilitychange',checkVer);window.addEventListener('hashchange',()=>setTimeout(checkVer,300));
 window.Hub.needChips=(n)=>{if(S.chips>=n)return true;toast('籌碼不夠');addSheet();return false};
 }
 </script>
-<script src="games/t3d.js?v=20261222d"></script>
-<script src="games/net.js?v=20261222d"></script>
-<script src="games/dragon.js?v=20261222d"></script>
-<script src="games/mahjong-core.js?v=20261222d"></script>
-<script src="games/mahjong.js?v=20261222d"></script>
-<script src="games/baccarat.js?v=20261222d"></script>
-<script src="games/blackjack.js?v=20261222d"></script>
-<script src="games/holdem.js?v=20261222d"></script>
-<script src="games/bigtwo.js?v=20261222d"></script>
-<script src="games/bridge.js?v=20261222d"></script>
+<script src="games/t3d.js?v=20261222173735"></script>
+<script src="games/net.js?v=20261222173735"></script>
+<script src="games/dragon.js?v=20261222173735"></script>
+<script src="games/mahjong-core.js?v=20261222173735"></script>
+<script src="games/mahjong.js?v=20261222173735"></script>
+<script src="games/baccarat.js?v=20261222173735"></script>
+<script src="games/blackjack.js?v=20261222173735"></script>
+<script src="games/holdem.js?v=20261222173735"></script>
+<script src="games/bigtwo.js?v=20261222173735"></script>
+<script src="games/bridge.js?v=20261222173735"></script>
 </body>
 </html>
