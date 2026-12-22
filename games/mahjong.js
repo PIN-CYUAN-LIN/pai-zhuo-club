@@ -411,7 +411,7 @@ function settings(){const o=G.opt;
 }
 const TT=[['莊家',1],['連莊（連 n 拉 n）','2n'],['門清',1],['自摸',1],['門清一摸三（設定可改）',3],['圈風刻、門風刻','各 1'],['三元牌刻','各 1'],['獨聽',1],['槓上開花',1],['海底撈月',1],['河底撈魚',1],['搶槓',1],['平胡',2],['全求人',2],['三暗刻',2],['碰碰胡',4],['混一色',4],['小三元',4],['四暗刻',5],['清一色',8],['大三元',8],['小四喜',8],['五暗刻',8],['大四喜',16],['字一色',16],['天胡、地胡',16]];
 function rules(){Hb.modal(`<h3>規則與台數</h3><p>台灣十六張、不用花牌，共 136 張。五組加一對眼就胡。吃只能吃上家；同一張牌多家能胡，照順序最近的截胡。牌牆留 16 張，每槓多留一張，流局莊家連莊。</p>
-  <p>胡家拿「底＋台數×每台」。放槍只有放槍的人付，自摸三家付。莊家相關另加莊 1 台，連莊再加連 n 拉 n。每局你的輸贏直接進出右上角籌碼。單人一局打到一半離開，算你放槍一次（底＋5 台）。</p>
+  <p>胡家拿「底＋台數×每台」。放槍只有放槍的人付，自摸三家付。莊家相關另加莊 1 台，連莊再加連 n 拉 n。每局你的輸贏直接進出右上角籌碼。單人一局出過牌後中途離開，算你放槍一次（底＋5 台）。</p>
   <table class="mj-rows">${TT.map(([a,b])=>`<tr><td>${a}</td><td>${b} 台</td></tr>`).join('')}</table><div class="btnrow"><button class="btn b2 full" data-close>知道了</button></div>`)}
 let gen=0;
 async function loop(){const my=++gen;running=true;
@@ -432,8 +432,10 @@ const clip=x=>String(x||'').replace(/[\u0000-\u001f<>&"'`]/g,'').slice(0,10)||'�
 const nick=()=>{try{return localStorage.getItem('club.nick')||''}catch(e){return''}};
 async function getRoom(){try{if(window.__mockRoom)return window.__mockRoom;if(!window.claude||!window.claude.use)return null;return await window.claude.use('room')}catch(e){return null}}
 function stopSingle(){gen++;U.pending=null;U.endRes=null;Hb.closeModal()}
+// 單人牌局打到一半：自己出過牌或吃碰槓過才算，剛進來還沒動就離開不罰
+const midHand=()=>{const P=!NET.on&&H&&!U.endRes&&!U.reveal&&H.P[ME];return !!P&&P.discards.length+P.taken.length+P.melds.length>0};
 async function onlineEntry(){
-  if(!NET.on&&H&&!U.endRes&&!U.reveal){const amt=G.opt.base+5*G.opt.per;Hb.wallet.add(-amt,'mahjong','中途離開');Hb.played&&Hb.played('mahjong',-amt);Hb.toast(`中途離開，算放槍 ${Hb.fmt(amt)}`)}
+  if(midHand()){const amt=G.opt.base+5*G.opt.per;Hb.wallet.add(-amt,'mahjong','中途離開');Hb.played&&Hb.played('mahjong',-amt);Hb.toast(`中途離開，算放槍 ${Hb.fmt(amt)}`)}
   stopSingle();NET.on=true;NET.mm=false;NET.phase='entry';NET.code='';NET.seat=-1;
   root.innerHTML=`<div class="panel"><p class="mut" style="margin:0">連線中…</p></div>`;
   const room=await getRoom();if(!alive||!NET.on)return;
@@ -484,7 +486,7 @@ async function joinNamed(code){try{return await NET.room.join('mj-'+code)}catch(
 async function hostRoom(nm){
   const used=mjTables().map(t=>String(t.c));let code;do code=String(1000+Math.floor(Math.random()*9000));while(used.includes(code));const R=await joinNamed(code);if(!R)return;if(!NET.on){R.leave();return}
   Object.assign(NET,{answered:new Set(),thnSeen:null,evSeen:null,resSeen:null,overSeen:false,lastS:null});
-  Object.assign(NET,{R,code,isHost:true,phase:'room',nm,seat:0,pid:0,evn:0,thn:0,rid:0,acks:{},waiter:null,
+  Object.assign(NET,{R,code,isHost:true,phase:'room',nm,seat:0,rn:Math.random().toString(36).slice(2,8),acted:false,payT:0,lockOpt:null,pid:0,evn:0,thn:0,rid:0,acks:{},waiter:null,
     seats:[{k:'h',nm},{k:'o'},{k:'o'},{k:'o'}],st:'lobby',opt:NET.mm?{base:DEF.base,per:DEF.per,rounds:1,mmzm3:DEF.mmzm3}:{base:G.opt.base,per:G.opt.per,rounds:1,mmzm3:G.opt.mmzm3},G:null,H:null,pd:null,th:null,ev:null,res:null});
   NET.unsub=R.onPeers(hostPeers);publish();
 }
@@ -505,7 +507,7 @@ function hostPeers(ch){
 }
 function snap(){
   const G2=NET.G,H2=NET.H;
-  return{v:1,st:NET.st,mm:NET.mm?1:undefined,go:NET.mm&&NET.goAt?Math.max(0,NET.goAt-Date.now()):undefined,seats:NET.seats.map(s=>({k:s.k,nm:s.k==='o'?'':s.nm,peer:s.k==='p'?s.peer:undefined})),opt:NET.opt,
+  return{v:1,rn:NET.rn,st:NET.st,mm:NET.mm?1:undefined,go:NET.mm&&NET.goAt?Math.max(0,NET.goAt-Date.now()):undefined,seats:NET.seats.map(s=>({k:s.k,nm:s.k==='o'?'':s.nm,peer:s.k==='p'?s.peer:undefined})),opt:NET.opt,
     g:G2?{r:G2.round,h:G2.hand,d:G2.dealer,l:G2.lian,sc:G2.scores,hp:G2.handsPlayed}:null,
     h:H2?{P:H2.P.map(p=>({h:enc(p.hand),d:enc(p.discards),m:p.melds.map(m=>[m.t,enc(m.tiles)])})),wl:H2.wall.length,rs:H2.reserve,last:H2.last?[H2.last.k,H2.last.from]:null}:null,
     ev:NET.ev,th:NET.th,pd:NET.pd?{...NET.pd,rem:Math.max(0,NET.pd.until-Date.now())}:null,res:NET.res};
@@ -576,20 +578,22 @@ async function joinRoom(nm,code){
   Object.assign(NET,{R,code,isHost:false,phase:'room',nm,seat:-1,S:null,me:null,answered:new Set(),thnSeen:null,evSeen:null,resSeen:null,overSeen:false,lastS:null});
   R.presence({app:'mj',nm,want:1}).catch(()=>{});
   root.innerHTML=`<div class="panel"><p class="mut" style="margin:0">找房主中…（房號 ${esc(code)}）</p></div>`;
-  NET.unsub=R.onPeers(ch=>{if(!NET.on||NET.isHost)return;
+  Object.assign(NET,{hostPeer:null,acted:false,payT:Date.now(),lockOpt:null});const onCh=ch=>{if(!NET.on||NET.isHost||NET.R!==R)return;
     const meP=ch.peers.find(p=>p.sameTab);if(meP)NET.me=meP.peer;
-    const host=ch.peers.find(p=>!p.sameTab&&p.presence&&p.presence.app==='mj'&&p.presence.host&&p.presence.S);
+    const host=Hb.pickHost(NET,'mj',ch.peers,code);
     if(!host){if(NET.S){const was=NET.S;NET.S=null;if(NET.mm&&was.st==='lobby')mmDrop();else{NET.mm=false;hostGone()}}return}
-    if(host.presence.S!==NET.lastS){NET.lastS=host.presence.S;applyS(host.presence.S)}});
+    if(host.presence.S!==NET.lastS){NET.lastS=host.presence.S;applyS(host.presence.S)}};
+  const o1=R.onPeers(onCh),o2=NET.room.onPeers(()=>{if(!NET.hostPeer)onCh({peers:R.peers()})});NET.unsub=()=>{o1();o2()};
   setTimeout(()=>{if(NET.on&&!NET.mm&&!NET.isHost&&!NET.S&&NET.code===code){root.innerHTML=`<div class="panel"><p>找不到房號 ${esc(code)} 的房間。確認房號，或請房主開著頁面。</p><button class="btn b2" id="olRe">重新輸入</button></div>`;
     root.querySelector('#olRe').onclick=()=>{try{NET.R.leave()}catch(e){}if(NET.unsub)NET.unsub();onlineEntry()}}},8000);
 }
 function hostGone(){U.pending=null;Hb.closeModal();root.innerHTML=`<div class="panel"><h3 style="margin:0 0 6px">房主離開了</h3><p>這桌結束，已經結算的輸贏都算進你的籌碼。</p><button class="btn b2" id="olBack">回大廳選單</button></div>`;
   root.querySelector('#olBack').onclick=()=>{leaveOnline(true);onlineEntry()}}
-function sendAct(a){if(a.id!=null)(NET.answered||(NET.answered=new Set())).add(a.id);if(NET.isHost)handleAct(0,a);else NET.R.presence({act:{...a,z:Date.now()}}).catch(()=>{})}
+function sendAct(a){if(a.id!=null)NET.acted=true;if(a.id!=null)(NET.answered||(NET.answered=new Set())).add(a.id);if(NET.isHost)handleAct(0,a);else NET.R.presence({act:{...a,z:Date.now()}}).catch(()=>{})}
 // 把房主的整桌狀態，轉成「我坐在下面」的視角，沿用單人版的畫面
 function applyS(S){
-  if(!NET.on||!alive)return;NET.S=S;
+  if(!NET.on||!alive)return;NET.S=S;if(S.st==='lobby'||!NET.lockOpt)NET.lockOpt={...S.opt}; // 開打後房主再改底台不算數
+ 
   const m=NET.isHost?0:S.seats.findIndex(s=>s.peer&&s.peer===NET.me);NET.seat=m;const me=m<0?0:m;const rot=j=>(me+j)%4,back=a=>(a-me+4)%4;
   if(S.st==='lobby'){Hb.closeModal();NET.overSeen=false;NET.resSeen=null;renderLobby(S);return}
   if(!root.querySelector('#mst')){shell()}
@@ -615,8 +619,10 @@ function applyS(S){
   render();
   // 一局結束
   if(S.st==='end'&&S.res&&NET.resSeen!==S.res.id){NET.resSeen=S.res.id;const r=S.res;U.reveal=true;render();
-    const key='club.mjnet.'+NET.code+'.'+r.id;let done=false;try{done=!!sessionStorage.getItem(key);sessionStorage.setItem(key,'1')}catch(e){}
-    if(m>=0&&!done&&r.pay[m])Hb.wallet.add(r.pay[m],'mahjong',`連線 ${NET.code}`);if(m>=0&&!done)Hb.played&&Hb.played('mahjong',r.pay[m]);
+    const key='club.mjnet.'+NET.code+'.'+(S.rn||'')+'.'+r.id;let done=false;try{done=!!sessionStorage.getItem(key);sessionStorage.setItem(key,'1')}catch(e){}
+    // 房主送來的輸贏超過這桌可能的金額就截掉；配對桌一律用標準底台算
+    const top=(v,mx,d)=>NET.mm?d:Math.min(+v>0?+v:d,mx),L=NET.lockOpt,worst=top(L.base,300,DEF.base)+200*top(L.per,100,DEF.per),got=m>=0&&!done?Hb.fairLoss(NET,Hb.clampPay(r.pay[m],{lose:worst,win:3*worst})):0;
+    if(!done&&got)Hb.wallet.add(got,'mahjong',`連線 ${NET.code}`);if(m>=0&&!done)Hb.played&&Hb.played('mahjong',got);
     const view={type:r.ty==='win'?'win':'draw',pay:[0,1,2,3].map(j=>r.pay[rot(j)])};
     if(r.ty==='win'){const w=back(r.w);Object.assign(view,{winner:w,loser:r.l!=null?back(r.l):null,tsumo:r.ts,tile:r.tile,tai:r.tai,items:r.items,dealerTai:r.dt});
       const P=[{},{},{},{}];P[w]={hand:dec(r.wh).concat(r.ts?[r.tile]:[]),melds:r.wm.map(([t,x])=>({t,tiles:dec(x)}))};view.H={P};
@@ -670,7 +676,7 @@ Hb.register({id:'mahjong',name:'台灣麻將',sub:'十六張無花，對電腦�
     shell();render();if(!g)rules();loop()},
   unmount(){
     // 單人一局打到一半離開：算你放槍一次（底＋5 台），避免爛牌直接重開
-    if(!NET.on&&H&&!U.endRes&&!U.reveal){const amt=G.opt.base+5*G.opt.per;Hb.wallet.add(-amt,'mahjong','中途離開');Hb.played&&Hb.played('mahjong',-amt);Hb.toast(`中途離開，算放槍 ${Hb.fmt(amt)}`)}
+    if(midHand()){const amt=G.opt.base+5*G.opt.per;Hb.wallet.add(-amt,'mahjong','中途離開');Hb.played&&Hb.played('mahjong',-amt);Hb.toast(`中途離開，算放槍 ${Hb.fmt(amt)}`)}
     alive=false;gen++;if(NET.on)leaveOnline(true);else Hb.store(KEY,G)}
 });
 })();

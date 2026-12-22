@@ -145,7 +145,8 @@ function finishDealer(dBJ,sur){
 let NET=null;
 const enc=c=>c?{r:c.r,s:c.s}:null;
 function netTable(){return H.netTable({game:'blackjack',title:'二十一點',seats:5,seatLabels:['1','2','3','4','5'],noBots:true,botNames:[],
-  defaultOpt:{max:5000},root:()=>root,
+  defaultOpt:{max:5000},stake:v=>typeof v==='number'?v:null,lim:(o,bet)=>({lose:8*bet,win:8*bet}), // 最多分成 4 手、每手加倍
+  root:()=>root,
   optsHTML:(o,host)=>host?`<p class="mut" style="margin:0 0 6px;font-size:14px">每手下注上限</p><div class="seg">${[1000,5000,20000,100000].map(u=>`<button data-u="${u}" class="${o.max===u?'on':''}">${H.fmt(u)}</button>`).join('')}</div><p class="mut" style="font-size:13px;margin:8px 0 0">空位不補電腦，朋友中途進來，下一局就能上桌。</p>`:`<p class="mut" style="margin:0;font-size:14px">每手下注上限 ${H.fmt(o.max)}</p>`,
   optsBind:(el,N)=>{el.onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;N.opt.max=+b.dataset.u;N.publish()}},
   start:netHost,render:netRender,back:()=>{st.phase='bet';st.hands=[];st.dealer=[];render()}})}
@@ -153,7 +154,7 @@ async function netHost(N,t){
   let shoe=H.deck(6);const dr=()=>{if(shoe.length<60)shoe=H.deck(6);return shoe.pop()};
   const live=s=>N.seats[s]&&(N.seats[s].k==='h'||N.seats[s].k==='p');
   while(!N.dead(t)){
-    const max=N.opt.max,A={ph:'bet',dl:[],sp:{},turn:null,ann:'下注中，大家一起下'};
+    N.free();const max=N.opt.max,A={ph:'bet',dl:[],sp:{},turn:null,ann:'下注中，大家一起下'};
     const pub=()=>{N.gs={ph:A.ph,max,ann:A.ann,turn:A.turn,dl:A.dl.map((c,i)=>i===1&&A.ph==='play'?null:enc(c)),
       sp:Object.fromEntries(Object.entries(A.sp).map(([k,x])=>[k,{hands:x.hands.map(h=>({c:h.c.map(enc),bet:h.bet,res:h.res||'',net:h.net||0,done:!!h.done}))}]))};N.publish()};
     pub();

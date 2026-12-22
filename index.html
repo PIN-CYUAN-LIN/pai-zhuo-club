@@ -467,7 +467,7 @@ body::before{background:var(--fiber),radial-gradient(110% 80% at 50% 25%,transpa
 @media(max-width:430px){.logo{font-size:18px!important}.logo::before{width:24px!important;height:24px!important}}
 .logo{gap:8px}.logo::before{content:'';width:28px;height:28px;border-radius:8px;background:url(img/favicon.png) center/cover;box-shadow:0 0 0 1px rgba(240,205,140,.5),0 2px 4px rgba(0,0,0,.5);flex:none}
 </style>
-<link rel="stylesheet" href="theme-v7.css?v=20261222180501">
+<link rel="stylesheet" href="theme-v7.css?v=20261222184012">
 <main id="view" class="page"></main>
 
 <div class="modal" id="addM"><div class="sheet" id="addS"></div></div>
@@ -486,7 +486,7 @@ window.FIREBASE_CONFIG = {
   appId: "1:1072106558756:web:734359a7cdfab686714fb1"
 };
 </script>
-<script src="games/claude-shim.js?v=20261222180501"></script>
+<script src="games/claude-shim.js?v=20261222184012"></script>
 <script>
 {
 // ===== 錢包與大廳 =====
@@ -804,8 +804,8 @@ function chartSVG(hist){
     <circle cx="${xs[xs.length-1]}" cy="${y(last.c)}" r="4.5" fill="var(--grn)" stroke="var(--panel)" stroke-width="2"/></svg>
     <div class="mut" style="display:flex;justify-content:space-between;font-size:12px"><span>${new Date(pts[0].t).toLocaleDateString()}</span><span>實線：籌碼　虛線：累計投入</span><span>現在 ${fmt(last.c)}</span></div>`}
 function detailHTML(p,mine){
-  const st=p.stats||{};const rows=GAMES.map(g=>{const s=st[g.id];if(!s||!s.n)return '';return `<tr><td>${g.name}</td><td>${s.n}</td><td>${Math.round(s.w/s.n*100)}%</td><td class="${s.net>0?'pos':s.net<0?'neg':''}">${sgn(s.net)}</td><td>${sgn(s.best)}</td></tr>`}).join('');
-  return `<div class="statgrid"><div><span class="mut">成長率</span><b class="${p.gr>0?'pos':p.gr<0?'neg':''}">${pct(p.gr||0)}</b></div><div><span class="mut">目前籌碼</span><b>${fmt(p.chips)}</b></div><div><span class="mut">累計投入</span><b>${fmt(p.inv)}</b></div><div><span class="mut">總局數</span><b>${p.rounds||0}</b></div></div>
+  const st=p.stats||{};const rows=GAMES.map(g=>{const s=st[g.id];if(!s||!s.n)return '';return `<tr><td>${g.name}</td><td>${fmt(+s.n||0)}</td><td>${Math.round(s.w/s.n*100)}%</td><td class="${s.net>0?'pos':s.net<0?'neg':''}">${sgn(s.net)}</td><td>${sgn(s.best)}</td></tr>`}).join('');
+  return `<div class="statgrid"><div><span class="mut">成長率</span><b class="${p.gr>0?'pos':p.gr<0?'neg':''}">${pct(p.gr||0)}</b></div><div><span class="mut">目前籌碼</span><b>${fmt(p.chips)}</b></div><div><span class="mut">累計投入</span><b>${fmt(p.inv)}</b></div><div><span class="mut">總局數</span><b>${+p.rounds||0}</b></div></div>
     <h4>籌碼走勢</h4>${chartSVG(p.hist)}
     <h4>各遊戲</h4>${rows?`<div style="overflow-x:auto"><table class="rk"><thead><tr><th>遊戲</th><th>局數</th><th>勝率</th><th>淨輸贏</th><th>單局最大贏</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="mut">還沒有完成的牌局</p>'}
     <h4>最近紀錄</h4><ul class="loglist">${(p.log||[]).slice(0,12).map(l=>{const g=GAMES.find(x=>x.id===l.g);return `<li><span>${g?g.name:'加籌碼'}${l.m?` · <span class="mut">${esc(l.m)}</span>`:''}<br><span class="mut" style="font-size:12px">${new Date(l.t).toLocaleString()}</span></span><span class="${l.n>0?'pos':'neg'}" style="font-weight:700;white-space:nowrap">${sgn(l.n)}</span></li>`}).join('')||'<li class="mut">沒有紀錄</li>'}</ul>`}
@@ -824,7 +824,7 @@ function rankPage(){
   rankUnsub=CL.db.collection('players').onSnapshot(snap=>{got=true;clearTimeout(tm);const el=$('rkList');if(!el)return;
     const all=snap.docs.map(d=>({id:d.id,...d.data()})).filter(p=>p.ep===SEASON&&typeof p.chips==='number'&&typeof p.inv==='number').map(p=>({...p,gr:growth(p.chips,p.inv)}));
     const ok=all.filter(p=>(p.rounds||0)>=10).sort((a,b)=>b.gr-a.gr),wait=all.filter(p=>(p.rounds||0)<10).sort((a,b)=>(b.rounds||0)-(a.rounds||0));
-    const row=(p,i)=>`<button class="rkrow ${p.id===CL.uid?'me':''}" data-p="${esc(p.id)}"><span class="no">${i==null?'–':i+1}</span><span class="nm">${esc(p.nm||'無名玩家')}${p.id===CL.uid?' <span class="mut">（你）</span>':''}<br><span class="mut" style="font-size:12px">${p.rounds||0} 局 · 籌碼 ${fmt(p.chips)}</span></span><b class="${p.gr>0?'pos':p.gr<0?'neg':''}">${pct(p.gr)}</b></button>`;
+    const row=(p,i)=>`<button class="rkrow ${p.id===CL.uid?'me':''}" data-p="${esc(p.id)}"><span class="no">${i==null?'–':i+1}</span><span class="nm">${esc(p.nm||'無名玩家')}${p.id===CL.uid?' <span class="mut">（你）</span>':''}<br><span class="mut" style="font-size:12px">${+p.rounds||0} 局 · 籌碼 ${fmt(p.chips)}</span></span><b class="${p.gr>0?'pos':p.gr<0?'neg':''}">${pct(p.gr)}</b></button>`;
     el.innerHTML=(ok.length?ok.map((p,i)=>row(p,i)).join(''):'<p class="mut" style="margin:0 0 6px">還沒有人打滿 10 局。</p>')+(wait.length?`<h4 style="margin:12px 0 6px">還沒打滿 10 局</h4>${wait.map(p=>row(p,null)).join('')}`:'');
     el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=all.find(x=>x.id===b.dataset.p);if(p)modal(`<h3>${esc(p.nm||'無名玩家')}</h3>${detailHTML(p,p.id===CL.uid)}<div class="btnrow"><button class="btn b2 full" data-close>關閉</button></div>`)})
   },e=>{clearTimeout(tm);const el=$('rkList');if(el)el.innerHTML='<p class="mut" style="margin:0">排行榜讀取失敗，等一下再試。</p>'});
@@ -898,15 +898,15 @@ document.addEventListener('visibilitychange',checkVer);window.addEventListener('
 window.Hub.needChips=(n)=>{if(S.chips>=n)return true;toast('籌碼不夠');addSheet();return false};
 }
 </script>
-<script src="games/t3d.js?v=20261222180501"></script>
-<script src="games/net.js?v=20261222180501"></script>
-<script src="games/dragon.js?v=20261222180501"></script>
-<script src="games/mahjong-core.js?v=20261222180501"></script>
-<script src="games/mahjong.js?v=20261222180501"></script>
-<script src="games/baccarat.js?v=20261222180501"></script>
-<script src="games/blackjack.js?v=20261222180501"></script>
-<script src="games/holdem.js?v=20261222180501"></script>
-<script src="games/bigtwo.js?v=20261222180501"></script>
-<script src="games/bridge.js?v=20261222180501"></script>
+<script src="games/t3d.js?v=20261222184012"></script>
+<script src="games/net.js?v=20261222184012"></script>
+<script src="games/dragon.js?v=20261222184012"></script>
+<script src="games/mahjong-core.js?v=20261222184012"></script>
+<script src="games/mahjong.js?v=20261222184012"></script>
+<script src="games/baccarat.js?v=20261222184012"></script>
+<script src="games/blackjack.js?v=20261222184012"></script>
+<script src="games/holdem.js?v=20261222184012"></script>
+<script src="games/bigtwo.js?v=20261222184012"></script>
+<script src="games/bridge.js?v=20261222184012"></script>
 </body>
 </html>

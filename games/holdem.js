@@ -244,7 +244,7 @@ function botAct(i){
 const encC=cs=>(cs||[]).map(c=>String.fromCharCode(65+(c.r-2)*4+c.s)).join('');
 const decC=x=>[...(x||'')].map(ch=>{const v=ch.charCodeAt(0)-65;return{r:Math.floor(v/4)+2,s:v%4}});
 function netTable(){return H.netTable({game:'holdem',title:'德州撲克',seats:4,seatLabels:['1','2','3','4'],botNames:['電腦阿德','電腦小凱','電腦Joy','電腦老陳'],
-  defaultOpt:{bb:20},root:()=>root,
+  defaultOpt:{bb:20},optMax:{bb:400},lim:o=>({lose:1000*o.bb,win:3000*o.bb}),root:()=>root,
   optsHTML:(o,host)=>host?`<p class="mut" style="margin:0 0 6px;font-size:14px">盲注（每人 100 個大盲上桌，每手輸贏直接進出自己的籌碼）</p><div class="seg">${[20,100,400].map(b=>`<button data-b="${b}" class="${o.bb===b?'on':''}">${b/2}/${b}</button>`).join('')}</div>`:`<p class="mut" style="margin:0;font-size:14px">盲注 ${o.bb/2}/${o.bb}，每手輸贏直接進出自己的籌碼</p>`,
   optsBind:(el,N)=>{el.onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;N.opt.bb=+b.dataset.b;N.publish()}},
   start:hostRun,render:netRender,back:()=>{ONL=null;T=null;UI.res=null;const s=H.store('holdem');if(s&&s.seats){T={...s,board:[],pot:0};T.seats.forEach(p=>{p.hole=null;p.bet=0});bindTable();play()}else sitScreen()}})}

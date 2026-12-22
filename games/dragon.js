@@ -107,14 +107,14 @@ function flip(){const p=st.pend;if(!p)return;st.pend=null;const {d,msg,t}=p;st.t
 let NET=null;
 const enc=c=>c?{r:c.r,s:c.s}:null;
 function netTable(){return H.netTable({game:'dragon',title:'射龍門',seats:6,seatLabels:['1','2','3','4','5','6'],noBots:true,botNames:[],
-  defaultOpt:{max:5000},root:()=>root,
+  defaultOpt:{max:5000},stake:v=>v&&v.bet,lim:(o,bet)=>({lose:3*bet+ANTE,win:3*bet}),root:()=>root,
   optsHTML:(o,host)=>host?`<p class="mut" style="margin:0 0 6px;font-size:14px">每局下注上限（底注 ${ANTE} 另計）</p><div class="seg">${[1000,5000,20000,100000].map(u=>`<button data-u="${u}" class="${o.max===u?'on':''}">${H.fmt(u)}</button>`).join('')}</div><p class="mut" style="font-size:13px;margin:8px 0 0">每局上桌的人都付底注 ${ANTE}。空位不補電腦，朋友中途進來，下一局就能上桌。</p>`:`<p class="mut" style="margin:0;font-size:14px">每局下注上限 ${H.fmt(o.max)}，底注 ${ANTE}</p>`,
   optsBind:(el,N)=>{el.onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;N.opt.max=+b.dataset.u;N.publish()}},
   start:netHost,render:netRender,back:()=>{st.phase='idle';st.posts=[];st.third=null;st.msg='';render()}})}
 async function netHost(N,t){
   let deck=H.deck();const dr=()=>{if(deck.length<3)deck=H.deck();return deck.pop()};
   while(!N.dead(t)){
-    const seats=N.humans();if(!seats.length){if(!await N.sleep(1500,t))return;continue}
+    N.free();const seats=N.humans();if(!seats.length){if(!await N.sleep(1500,t))return;continue}
     const max=N.opt.max,posts=[dr(),dr()].sort((a,b)=>val(a)-val(b)),lo=val(posts[0]),hi=val(posts[1]),pair=lo===hi;
     const A={ph:'bet',posts,third:null,ch:{},ann:pair?`兩柱都是 <b>${rn(lo)}</b>，猜第三張大還是小`:hi-lo>1?`門寬 <b>${hi-lo-1}</b>（${rn(lo)} ～ ${rn(hi)}）`:`<b>${rn(lo)} ${rn(hi)}</b> 相連，門是關的`};
     const pub=()=>{N.gs={ph:A.ph,max,pair,ann:A.ann,posts:A.posts.map(enc),third:enc(A.third),ch:A.ch};N.publish()};

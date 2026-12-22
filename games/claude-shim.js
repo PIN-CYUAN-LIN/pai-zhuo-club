@@ -12,9 +12,11 @@
         import(CDN+'firebase-app.js'), import(CDN+'firebase-auth.js'), import(CDN+'firebase-database.js')]);
       const fa = app.initializeApp(FIREBASE_CONFIG);
       const au = auth.getAuth(fa);
-      const user = au.currentUser || await new Promise((res, rej)=>{
-        const off = auth.onAuthStateChanged(au, u=>{ if(u){ off(); res(u) } });
-        auth.signInAnonymously(au).catch(e=>{ off(); rej(e) });
+      // 一定要先等 Firebase 讀完上次的登入狀態，確定沒有人登入才開匿名帳號；
+      // 搶先呼叫 signInAnonymously 會把 Google 登入的人換成新的匿名帳號
+      const user = await new Promise((res, rej)=>{
+        const off = auth.onAuthStateChanged(au, u=>{ off();
+          if(u) res(u); else auth.signInAnonymously(au).then(r=>res(r.user), rej) }, e=>{ off(); rej(e) });
       });
       return { db: rtdb.getDatabase(fa), F: rtdb, uid: user.uid, au, A: auth };
     })();
@@ -24,6 +26,11 @@
   // Realtime Database 會吃掉空陣列、把 undefined 當錯誤，所以內容一律存成 JSON 字串
   const enc = v => JSON.stringify(v === undefined ? null : v);
   const dec = s => { try { return JSON.parse(s) } catch(e){ return null } };
+  // 別人寫進資料庫的內容都不能信任，遊戲又會把它放進 innerHTML：
+  // 所有字串（含鍵名）拿掉引號和角括號，只留遊戲自己會用的 <b>、</b>
+  const cleanS = s => s.replace(/<(\/?)b>|[<>"']/g, (m, sl) => sl === undefined ? '' : m);
+  const clean = v => typeof v === 'string' ? cleanS(v) : Array.isArray(v) ? v.map(clean)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [cleanS(k), clean(x)])) : v;
   const keyOf = path => String(path).split('/').filter(Boolean).map(s=>s.replace(/[.#$\[\]]/g,'_')).join('/');
   const TAB = Math.random().toString(36).slice(2, 8);
 
@@ -37,7 +44,7 @@
     const cache = new Map(); // 同一個字串只解析一次，讓 presence.S 的身分比較照常運作
     const list = () => [...peers.entries()].map(([peer, s]) => {
       let c = cache.get(peer);
-      if(!c || c.s !== s){ c = { s, p: dec(s) }; cache.set(peer, c) }
+      if(!c || c.s !== s){ c = { s, p: peer === me ? dec(s) : clean(dec(s)) }; cache.set(peer, c) }
       return { peer, sameTab: peer === me, presence: c.p || {} };
     });
     function emit(gone){ const ch = { peers: list(), left: gone || [] }; subs.forEach(cb => { try{ cb(ch) }catch(e){ console.error(e) } }) }
@@ -106,7 +113,7 @@
       collection(path){
         const r = F.ref(db, 'store/' + keyOf(path));
         return { onSnapshot(cb, err){ return F.onValue(r, s => {
-          const docs = []; s.forEach(c => { const x = snapOf(c.key, c.val()); if(x.exists) docs.push(x) });
+          const docs = []; s.forEach(c => { const x = snapOf(c.key, c.val()); if(x.exists){ const d = clean(x.data()); docs.push({ ...x, data: () => d }) } });
           cb({ docs });
         }, e => err && err(e)) } };
       }

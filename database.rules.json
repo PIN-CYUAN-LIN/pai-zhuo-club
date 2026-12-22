@@ -5,7 +5,16 @@
         ".read": "auth != null",
         "$peer": {
           ".write": "auth != null && $peer.beginsWith(auth.uid + '_')",
-          ".validate": "!newData.exists() || (newData.child('p').isString() && newData.child('p').val().length < 200000)"
+          ".validate": "$room.length < 60 && $peer.length < 60 && $room.matches(/^[A-Za-z0-9_~-]+$/) && $peer.matches(/^[A-Za-z0-9_-]+$/) && newData.hasChild('p')",
+          "p": {
+            ".validate": "newData.isString() && newData.val().length < ($room === 'lobby' ? 2000 : 40000)"
+          },
+          "t": {
+            ".validate": "newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     },
@@ -14,21 +23,60 @@
         ".read": "auth != null",
         "$uid": {
           ".write": "auth != null && auth.uid === $uid",
-          ".validate": "newData.child('d').isString() && newData.child('d').val().length < 50000"
+          ".validate": "newData.hasChild('d')",
+          "d": {
+            ".validate": "newData.isString() && newData.val().length < 30000"
+          },
+          "t": {
+            ".validate": "newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       },
       "grants": {
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
           ".write": "auth != null && auth.uid === $uid && newData.exists() && (!data.exists() || data.child('d').val() < newData.child('d').val() || (data.child('d').val() === newData.child('d').val() && data.child('a').val() === 2000 && newData.child('a').val() === 10000))",
-          ".validate": "newData.child('t').val() === now && newData.child('d').val() === (now + 28800000) - (now + 28800000) % 86400000 && newData.child('n').val() === (data.exists() ? data.child('n').val() : 0) + 1 && newData.child('a').val() === (auth.token.email != null ? 10000 : 2000)"
+          ".validate": "newData.child('t').val() === now && newData.child('d').val() === (now + 28800000) - (now + 28800000) % 86400000 && newData.child('n').val() === (data.exists() ? data.child('n').val() : 0) + 1 && newData.child('a').val() === (auth.token.email != null ? 10000 : 2000)",
+          "d": {
+            ".validate": "newData.isNumber()"
+          },
+          "n": {
+            ".validate": "newData.isNumber()"
+          },
+          "a": {
+            ".validate": "newData.isNumber()"
+          },
+          "t": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       },
       "data": {
         "users": {
           "$uid": {
             ".read": "auth != null && auth.uid === $uid",
-            ".write": "auth != null && auth.uid === $uid"
+            ".write": "auth != null && auth.uid === $uid",
+            "state": {
+              ".validate": "newData.hasChild('d')",
+              "d": {
+                ".validate": "newData.isString() && newData.val().length < 300000"
+              },
+              "t": {
+                ".validate": "newData.val() === now"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         }
       }

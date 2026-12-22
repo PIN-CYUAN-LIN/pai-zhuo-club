@@ -317,7 +317,7 @@ function rules(){H.modal(`<h3>橋牌怎麼玩</h3><p>你坐南、北家是電腦
 const encC=cs=>(cs||[]).map(c=>String.fromCharCode(65+(c.r-2)*4+c.s)).join('');
 const decC=x=>[...(x||'')].map(ch=>{const v=ch.charCodeAt(0)-65;return{r:Math.floor(v/4)+2,s:v%4}});
 function netTable(){return H.netTable({game:'bridge',title:'橋牌',seats:4,seatLabels:['南','西','北','東'],botNames:['電腦南','電腦西','電腦北','電腦東'],
-  defaultOpt:{rate:1},root:()=>root,
+  defaultOpt:{rate:1},optMax:{rate:5},lim:o=>({lose:8000*o.rate,win:8000*o.rate}),root:()=>root,
   optsHTML:(o,host)=>`<p class="mut" style="margin:0 0 6px;font-size:14px">南北一隊、東西一隊。每副得分 × 倍率換成籌碼${host?'':`（×${o.rate}）`}</p>${host?`<div class="seg">${[0.1,1,5].map(r=>`<button data-r="${r}" class="${o.rate===r?'on':''}">×${r}</button>`).join('')}</div>`:''}`,
   optsBind:(el,N)=>{el.onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;N.opt.rate=+b.dataset.r;N.publish()}},
   start:hostRun,render:netRender,back:()=>{newBoard()}})}
