@@ -7,7 +7,7 @@ const app = initializeApp();
 let run;
 const setup = () => run || (run = require('./http')(require('./core')({ store: require('./fbstore')(getDatabase(app)), cfg: require('./config') }), async req => {
   const t = (req.get('authorization') || '').replace(/^Bearer /, ''); if (!t) return null;
-  try { const d = await getAuth(app).verifyIdToken(t); return { uid: d.uid, google: !!(d.firebase && d.firebase.identities && d.firebase.identities['google.com']) } } catch (e) { return null }
+  try { const d = await getAuth(app).verifyIdToken(t, true); return { uid: d.uid, google: !!(d.firebase && d.firebase.identities && d.firebase.identities['google.com']) } } catch (e) { return null }
 }));
 exports.api = onRequest({ region: 'asia-southeast1', cors: ['https://cardroom.live'], maxInstances: 5 }, async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ err: '只收 POST' });

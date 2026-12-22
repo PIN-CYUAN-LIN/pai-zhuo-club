@@ -13,7 +13,8 @@ module.exports = function makeCore({ store, cfg, now = Date.now, rnd = randomInt
   const fresh = (u, t) => ({ v: 1, gold: u.google ? cfg.start.google : cfg.start.guest, gs: u.google ? 'google' : 'guest', free: 0, lots: {}, own: {}, gifts: {}, daily: null, rounds: {}, shoes: {}, req: [], log: [], out: [], t });
   const paid = A => Object.values(A.lots).reduce((a, l) => a + l.left, 0);
   const bal = (A, cur) => cur === 'dia' ? A.free + paid(A) : A.gold;
-  const everPaid = A => Object.values(A.lots).some(l => !l.back);
+  // 儲值過而且沒有原封不動全退，就算付費玩家
+  const everPaid = A => Object.values(A.lots).some(l => !l.back || l.back.dia < l.dia);
   const logIt = (A, cur, n, why) => { A.log.unshift({ t: now(), cur, n, why, b: bal(A, cur) }); A.log.length = Math.min(A.log.length, 60) };
   function takeDia(A, n) {
     let need = n; const f = () => { const k = Math.min(need, A.free); A.free -= k; need -= k };
@@ -96,29 +97,34 @@ module.exports = function makeCore({ store, cfg, now = Date.now, rnd = randomInt
     const id = newId(); await store.set('orders/' + id, { id, uid: u.uid, pack: p.id, ntd: p.ntd, dia: p.dia, t: now(), st: 'new' }); return { id, ntd: p.ntd, dia: p.dia };
   }
   // 以下只能由伺服器端呼叫（金流通知、站長工具），不能接到玩家的請求
+  // 訂單狀態只會往前走（new → paid → refund），重試時也會把沒寫完的狀態補上
+  const RANK = { new: 0, paid: 1, refund: 2 };
+  const mark = (id, st, more) => store.tx('orders/' + id, o => ({ doc: o && RANK[o.st] < RANK[st] ? { ...o, st, ...more } : o }));
   const admin = {
     // 金流商確認付款後呼叫；呼叫前要先驗證通知的簽章。同一張單送幾次都只給一次
     async paid(id, ntd, ref) {
       if (!isId(id)) fail('訂單編號不對'); const o = await store.get('orders/' + id); if (!o) fail('沒有這張訂單'); if (o.ntd !== ntd) fail('金額不符');
       const got = await store.tx(key(o.uid), A => { A = A || fresh({ google: true }, now()); if (own(A.lots, id)) return { doc: A, out: false };
         A.lots[id] = { t: now(), ntd: o.ntd, dia: o.dia, left: o.dia }; logIt(A, 'dia', o.dia, 'pay:' + id); return { doc: A, out: true } });
-      if (got) await store.set('orders/' + id, { ...o, st: 'paid', ref: String(ref || ''), pt: now() }); return got;
+      await mark(id, 'paid', { ref: String(ref || ''), pt: now() }); return got;
     },
     // 退費：只退沒用掉的買來鑽石，照剩餘比例算。這裡只收回鑽石、算出金額，實際退款要在金流後台做
     async refund(id, dry) {
       if (!isId(id)) fail('訂單編號不對'); const o = await store.get('orders/' + id); if (!o) fail('沒有這張訂單');
       const r = await store.tx(key(o.uid), A => { const l = A && own(A.lots, id) && A.lots[id]; if (!l) fail('這張單還沒付款'); if (l.back) return { doc: A, out: { ...l.back, again: true } };
-        const q = { dia: l.left, ntd: Math.round(l.ntd * l.left / l.dia) }; if (!dry) { l.left = 0; l.back = q; logIt(A, 'dia', -q.dia, 'refund:' + id) } return { doc: A, out: q } });
-      if (!dry && !r.again) await store.set('orders/' + id, { ...await store.get('orders/' + id), st: 'refund', back: r.ntd }); return r;
+        if (!l.left) fail('這張單的鑽石已經用完，沒有可以退的'); const q = { dia: l.left, ntd: Math.floor(l.ntd * l.left / l.dia) }; if (!dry) { l.left = 0; l.back = q; logIt(A, 'dia', -q.dia, 'refund:' + id) } return { doc: A, out: q } });
+      if (!dry) await mark(id, 'refund', { back: r.ntd }); return r;
     },
     // 站長手動送鑽石（活動、補償）：gid 是這次發送的編號，同一人同一編號只會送一次
     gift: (uid, n, gid) => { if (!isId(gid)) fail('發送編號不對'); if (!Number.isSafeInteger(n) || n < 1 || n > 10000) fail('數量不對');
       return store.tx(key(uid), A => { if (!A) fail('沒有這個玩家'); const k = 'm:' + gid; if (own(A.gifts, k)) return { doc: A, out: false }; A.gifts[k] = now(); move(A, 'dia', n, 'manual:' + gid); return { doc: A, out: true } }) },
     async purge(uid) { const t = now() - cfg.historyDays * DAY; let n = 0; for (const h of Object.values(await store.get('hist/' + uid) || {})) if (h.t < t) { await store.del(`hist/${uid}/${h.id}`); n++ } return n }
   };
-  // 刪除帳號：還有買來的鑽石就先擋下，請玩家聯絡退費。訂單留著（帳務紀錄）
+  // 刪除帳號：還有買來的鑽石就先擋下，請玩家聯絡退費。訂單留著（帳務紀錄）。
+  // 帳本清空但不刪掉：領過什麼、哪些訂單入過帳要留著，不然刪帳號再回來就能重領、重複入帳
   async function erase(u) {
-    await store.tx(key(u.uid), A => { if (A && paid(A)) fail('你還有沒用完的儲值鑽石，請先寄信給客服辦退費，再刪除帳號', 'paid'); return { doc: null } });
+    await store.tx(key(u.uid), A => { if (A && paid(A)) fail('你還有沒用完的儲值鑽石，請先寄信給客服辦退費，再刪除帳號', 'paid'); if (!A) return { doc: null };
+      return { doc: { ...A, gold: 0, free: 0, own: {}, rounds: {}, shoes: {}, req: [], log: [], out: [] } } });
     await store.del('hist/' + u.uid); return { ok: true };
   }
   return { call, history, order, erase, admin };

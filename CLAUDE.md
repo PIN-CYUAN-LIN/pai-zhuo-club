@@ -23,6 +23,7 @@
 - 兩種幣：`gold` 籌碼（打牌）、`dia` 鑽石（買外觀，分成買的 `lots` 和送的 `free`）。價格、儲值包、贈禮、每桌用哪種幣、鑽石換籌碼的開關都在 `server/config.js`，要改經濟設計先改這裡。`exchange.on` 打開等於賣籌碼，要先問過律師。
 - `server/core.js`：帳本與所有動作，不綁 Firebase；`fbstore.js` 是正式環境的儲存、`memstore.js` 是本機的。改餘額的請求都要帶 `req` 操作編號，重送只做一次。`admin.*`（入帳、退費、手動送鑽石）不能接到玩家請求。
 - `server/games/`：射龍門、百家樂、二十一點的伺服器發牌結算，賠率要跟 `games/*.js` 一致；改任何一邊都要跑 `server/test/parity.test.js`。差別只有一個：射龍門伺服器版要求餘額夠付最壞情況，不會變負數。遊戲畫面還沒接上，網站上的牌局仍是舊的前端結算。
+- 刪帳號時帳本只清空不刪掉：領取紀錄和入帳紀錄要留著，否則回來能重領、付款通知重送會重複給。隱私權說明上線前要寫到這點。
 - 前端：`games/gem.js`（`window.Gem`）。`index.html` 的 `window.GEM_API` 是 null 就全部關閉。
 - 測試：`cd server && node --test`；看畫面：`node server/local.js --pay` 開 http://127.0.0.1:8797（只給本機，不驗證身分）。
 - 上線前還缺：Firebase 升級用量計費並部署、金流串接（`admin.paid` 要在驗過簽章後呼叫）、舊籌碼怎麼搬到伺服器、條款更新、紀錄定期清理。

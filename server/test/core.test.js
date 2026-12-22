@@ -54,6 +54,19 @@ test('隨機打 3000 局：餘額對得上紀錄、不會變負、看不到底�
   const h = Object.values(await e.store.get('hist/play1')); assert.equal(h.length, n); assert.ok((await e.core.history(u)).length <= 500); assert.equal(await e.core.admin.purge('play1'), h.filter(x => x.t < e.clk.t - 60 * DAY).length);
   assert.ok(JSON.stringify(await e.store.get('acct/play1')).length < 60000);
 });
+test('刪帳號再回來：不能重領、付款通知重送不會再給、退費不能洗成無課', async () => {
+  const e = env(payOn); await e.do(g, 'daily'); await e.do(g, 'gift', { id: 'welcome' }); await e.do(g, 'gift', { id: 'weekly' });
+  const o = await e.core.order(g, { pack: 'p60' }); await e.core.admin.paid(o.id, 60); await e.do(g, 'buy', { id: 'ink', price: 80 }); assert.equal((await e.core.admin.refund(o.id, true)).dia, 5);
+  e.clk.t += 8 * DAY; await e.core.admin.refund(o.id); await bad(e.do(g, 'gift', { id: 'weekly' })); await e.do(g, 'daily'); await e.core.erase(g);
+  const m = (await e.do(g, 'me')).me; assert.deepEqual([m.gold, m.dia, m.own], [0, 0, []]); await bad(e.do(g, 'daily')); await bad(e.do(g, 'gift', { id: 'welcome' })); await bad(e.do(g, 'gift', { id: 'weekly' }));
+  assert.equal(await e.core.admin.paid(o.id, 60), false); assert.equal((await e.do(g, 'me')).me.dia, 0); assert.equal((await e.store.get('orders/' + o.id)).st, 'refund');
+  const o2 = await e.core.order(g, { pack: 'p60' }); await e.core.admin.paid(o2.id, 60); await e.core.admin.gift('goog1', 20, 'give-0009'); e.cfg.spendFreeFirst = false; await e.do(g, 'buy', { id: 'xuan', price: 60 }); await bad(e.core.admin.refund(o2.id), /用完/);
+});
+test('入帳到一半當掉，重送會補上訂單狀態', async () => {
+  const e = env(payOn), o = await e.core.order(g, { pack: 'p60' }), tx = e.store.tx; let n = 0; e.store.tx = (k, f) => k.startsWith('orders/') && !n++ ? Promise.reject(new Error('crash')) : tx(k, f);
+  await assert.rejects(e.core.admin.paid(o.id, 60)); assert.equal((await e.store.get('orders/' + o.id)).st, 'new'); assert.equal(await e.core.admin.paid(o.id, 60, 'r1'), false);
+  const x = await e.store.get('orders/' + o.id); assert.deepEqual([x.st, x.ref, (await e.do(g, 'me')).me.dia], ['paid', 'r1', 60]);
+});
 test('資料庫規則：玩家碰不到 srv', () => { const r = JSON.parse(fs.readFileSync(path.join(__dirname, '../../database.rules.json'))).rules; assert.deepEqual(Object.keys(r).sort(), ['rooms', 'store']) });
 test('Firebase 儲存層：先給 null 再重跑', async () => {
   const data = { 'srv/acct/goog1': null }; const db = { ref: k => ({ async transaction(fn) { fn(null); const n = fn(data[k] ?? null); data[k] = n; return { committed: true } }, async get() { const o = {}; for (const q in data) if (q.startsWith(k + '/')) o[q.slice(k.length + 1)] = data[q]; return { val: () => data[k] ?? (Object.keys(o).length ? o : null) } }, async set(x) { data[k] = x }, async remove() { delete data[k] } }) };
