@@ -125,7 +125,7 @@ function render(){
     <div class="msg">${msg}${can&&NET&&NET.on?NET.countdown():''}</div>
     <div class="acts"><button class="btn b3" data-a="clr" ${sel.size?'':'disabled'}>清除</button><button class="btn b3" data-a="pass" ${can&&s.table?'':'disabled'}>過</button><button class="btn b3" data-a="hint" ${can?'':'disabled'}>提示</button><button class="btn b1" data-a="play" ${can&&a&&beats(a,s.table)&&(!s.first||has(a.cs,C3))?'':'disabled'}>出牌</button></div>
     <div class="row" style="margin-top:8px"><button class="b3" data-a="sort">排序：${st.sortBy==='suit'?'花色':'大小'}</button>${NET&&NET.on?`<span class="mut" style="align-self:center;font-size:14px">房號 <b>${H.esc(NET.code)}</b> · 每張 ${st.unit}${s.spect?' · 觀戰中':''}</span><button class="b3" data-a="nleave">離開房間</button>`:`<button class="b3" data-a="unit">每張 ${st.unit}</button>${s.over?'<button class="btn b2" data-a="new">再來一局</button>':''}<button class="btn b4" data-a="online">連線對戰</button>`}</div>
-    </div><p class="mut" style="font-size:13px">本版規則：梅花 3 先出；可出單張、對子、五張牌型（順子＜同花＜葫蘆＜鐵支＜同花順），順子只算 3 到 A（不含 A2345、23456 這類帶 2 的順子），同花算一種牌型。鐵支、同花順可以壓單張和對子。有人出完牌就結束，其他人按剩牌付錢：1–7 張 ×1、8–12 張 ×2、13 張沒出 ×3。打到一半離開，照你手上剩的牌算輸。</p>`;
+    </div><p class="mut" style="font-size:13px">本版規則：梅花 3 先出；可出單張、對子、五張牌型（順子＜同花＜葫蘆＜鐵支＜同花順），順子只算 3 到 A（不含 A2345、23456 這類帶 2 的順子），同花算一種牌型。鐵支、同花順可以壓單張和對子。有人出完牌就結束，其他人按剩牌付錢：1–7 張 ×1、8–12 張 ×2、13 張沒出 ×3。單人局出過牌後中途離開，照你手上剩的牌算輸。</p>`;
 }
 function newRound(){
   const d=H.deck();const hands=[[],[],[],[]];for(let i=0;i<52;i++)hands[i%4].push(d[i]);
@@ -157,8 +157,8 @@ function apply(i,p){
   render();
 }
 function mult(n){return n>=13?3:n>=8?2:1}
-// 單人打到一半離開：照你手上剩的牌算輸給先走的人，避免爛牌直接重開
-function escapePenalty(){if(NET&&NET.on)return;if(!st||st.net||st.over||st.first)return;const n=st.hands[0].length,amt=n*mult(n)*st.unit;
+// 單人打到一半離開：照你手上剩的牌算輸給先走的人，避免爛牌直接重開。自己一張都還沒出（手上 13 張）就不罰
+function escapePenalty(){if(NET&&NET.on)return;if(!st||st.net||st.over||st.first)return;const n=st.hands[0].length;if(n>=13)return;const amt=n*mult(n)*st.unit;
   st.over=true;H.wallet.add(-amt,'bigtwo','中途離開');H.played&&H.played('bigtwo',-amt);H.toast(`中途離開，照剩 ${n} 張算輸 ${H.fmt(amt)}`)}
 function finish(w){
   st.over=true;st.turn=-1;const pay=[0,0,0,0];
