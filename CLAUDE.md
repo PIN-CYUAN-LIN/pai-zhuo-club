@@ -24,7 +24,7 @@
 - 房間：`rooms/<房名>/<uid>_<分頁>` = `{p: presence 的 JSON 字串}`，斷線自動移除。大廳房名是 `lobby`，`room.join(x)` 開的是 `lobby~x`。
 - 資料：`db.doc(path)` 對應 `store/<path>` = `{d: JSON 字串}`；排行榜讀 `store/players`。
 - 內容一律存成 JSON 字串，因為 Realtime Database 會吃掉空陣列、不收 undefined。
-- 別人寫的資料不可信：claude-shim.js 的 `clean()` 會把其他玩家的 presence 和排行榜資料去掉引號、角括號（只留 `<b>`）；連線端用 `Hub.pickHost` 認房主（要跟大廳登記的開桌者一致）、`Hub.clampPay`／`fairLoss` 限制房主送來的輸贏。新遊戲開 `netTable` 時要給 `lim`（對莊家的再給 `stake`），底注選單改了最大值要一起改 `optMax`；對莊家的遊戲每局開頭呼叫 `N.free()`。
+- 別人寫的資料不可信：claude-shim.js 的 `clean()` 會把其他玩家的 presence 和排行榜資料去掉引號、角括號（只留 `<b>`）；連線端用 `Hub.pickHost` 認房主（要跟大廳登記的開桌者一致）、`Hub.clampPay`／`fairLoss` 限制房主送來的輸贏。新遊戲開 `netTable` 時要給 `lim`（對莊家的再給 `stake`），底注選單改了最大值要一起改 `optMax`；對莊家的遊戲每局開頭呼叫 `N.free()`。底注以 `Hub.seeOpt` 記下的 `lockOpt` 為準（大廳亮出來滿 2 秒才算數，房主端 `Hub.optWait` 會等 3 秒再開打）。
 - 安全規則在 `database.rules.json`，改了要貼到 Firebase 主控台的 Realtime Database →「規則」發布。
 - 帳號：進遊戲前要登入，Google 或訪客二選一（選擇記在 localStorage 的 `clublogin`）。技術上一打開就先有匿名帳號，訪客登入就是沿用它；之後綁定 Google（`claude.use('account')`）uid 不變、進度留著。
 - 起始籌碼：Google 10,000（`START`）、新訪客 2,000（`START_G`）；訪客存檔帶 `S.gs`，綁 Google 時補 8,000 一次。

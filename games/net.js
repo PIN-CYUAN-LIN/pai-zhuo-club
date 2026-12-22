@@ -56,14 +56,22 @@ H.pickHost=(N,app,peers,code)=>{const hs=peers.filter(p=>!p.sameTab&&p.presence&
   const ok=window.__mockRoom?hs:hs.filter(p=>own.includes(p.peer));if(ok.length!==1)return;N.hostPeer=ok[0].peer;return ok[0]};
 // 房主送來的輸贏不能照單全收：超過這桌最多可能的金額就截掉
 H.clampPay=(n,l)=>Number.isFinite(n)?Math.max(-l.lose,Math.min(l.win,n)):0;
-// 防連發假結算：上次結算後自己沒做過任何動作、又不到 20 秒，就不扣（真的牌局不會這麼快）
-H.fairLoss=(N,amt)=>{const ok=amt>=0||N.acted||Date.now()-N.payT>20000;N.acted=false;N.payT=Date.now();return ok?amt:0};
+// 防連發假結算：上次結算後自己沒做過任何動作（出牌、下注、按下一局都算）、又不到 20 秒，就不扣。
+// 每間房的第一次結算不擋（可能還沒輪到我就有人自摸）；房主自己跑引擎，不用防
+H.fairLoss=(N,amt)=>{const ok=amt>=0||N.isHost||N.acted||!N.payT||Date.now()-N.payT>20000;N.acted=false;N.payT=Date.now();return ok?amt:0};
+// 這桌說好的底注：進房第一次看到的算數；之後在大廳改過，要亮出來滿 2 秒才算，不到就只能往低改；開打後改的不算
+H.seeOpt=(N,S)=>{const o={...S.opt},k=JSON.stringify(o),now=Date.now();if(!N.lockOpt)N.lockOpt=o;
+  if(S.st==='lobby'){N.acted=false;if(k===JSON.stringify(N.lockOpt))N.newOpt=null;else if(!N.newOpt||N.newOpt.k!==k)N.newOpt={o,k,t:now};return}
+  const w=N.newOpt;N.newOpt=null;if(!w)return;if(now-w.t>=2000){N.lockOpt=w.o;return}
+  for(const x in N.lockOpt)if(typeof N.lockOpt[x]==='number'&&+w.o[x]<N.lockOpt[x])N.lockOpt[x]=+w.o[x]};
+// 房主剛改完底注就按開始：等大家看得到 3 秒再開打，回傳還要等多久
+H.optWait=N=>N.newOpt&&!N.mm?Math.max(0,3000-(Date.now()-N.newOpt.t)):0;
 H.seekHTML='<div class="panel"><p class="mut" style="margin:0">幫你找桌中…</p></div>';
 const W4=['東','南','西','北'];
 // cfg: {game, title, seats(4), seatLabels, botNames, defaultOpt, optsHTML(opt,isHost), optsBind(el,N), start(N), render(S,N), back(), fast}
 // noBots: 對莊家的遊戲用。空位不補電腦，中途也能入座（下一局開始算），離開就空出座位。
 H.netTable=function(cfg){
-  const FRESH={bet:0,acted:false,payT:0,lockOpt:null,resSeen:null,acked:null,lastAsk:null,dlId:null,dl:0,lastAnn:null,thSeen:null,thT0:0,lastTk:null,th:null,hostPeer:null}; // 只屬於一間房的狀態，換房要歸零
+  const FRESH={bet:0,acted:false,payT:0,lockOpt:null,newOpt:null,resSeen:null,acked:null,lastAsk:null,dlId:null,dl:0,lastAnn:null,thSeen:null,thT0:0,lastTk:null,th:null,hostPeer:null}; // 只屬於一間房的狀態，換房要歸零
   const N={on:false,isHost:false,seat:-1,S:null,code:'',token:0,opt:{...cfg.defaultOpt}};
   const root=()=>cfg.root();
   N.dead=t=>!N.on||t!==N.token;
@@ -166,7 +174,7 @@ H.netTable=function(cfg){
   // ---------- 玩家 ----------
   async function join(nm,code){
     const R=await joinNamed(code);if(!R)return;if(!N.on){R.leave();return}
-    Object.assign(N,{R,code,isHost:false,phase:'room',nm,seat:-1,S:null,me:null,lastS:null,...FRESH,payT:Date.now()});
+    Object.assign(N,{R,code,isHost:false,phase:'room',nm,seat:-1,S:null,me:null,lastS:null,...FRESH});
     R.presence({app:cfg.game,nm,want:1}).catch(()=>{});
     root().innerHTML=`<div class="panel"><p class="mut" style="margin:0">找房主中…（房號 ${esc(code)}）</p></div>`;
     const onCh=ch=>{if(!N.on||N.isHost||N.R!==R)return;const meP=ch.peers.find(p=>p.sameTab);if(meP)N.me=meP.peer;
@@ -184,16 +192,16 @@ H.netTable=function(cfg){
     root().querySelector('[data-re]').onclick=()=>{cleanup();N.open()}}
   N.act=v=>{const pd=N.S&&N.S.pd;if(!pd)return;N.acted=true;if(cfg.stake){const b=+cfg.stake(v);if(b>0)N.bet=b}(N.answered||(N.answered=new Set())).add(pd.id);
     if(N.isHost)handleAct(0,{id:pd.id,v});else N.R.presence({act:{id:pd.id,v,z:Date.now()}}).catch(()=>{})};
-  N.ack=id=>{if(N.isHost)handleAct(0,{nx:id});else N.R.presence({act:{nx:id,z:Date.now()}}).catch(()=>{})};
+  N.ack=id=>{N.acted=true;if(N.isHost)handleAct(0,{nx:id});else N.R.presence({act:{nx:id,z:Date.now()}}).catch(()=>{})};
   // 這個問題是不是在等我回答
   N.myTurn=()=>{const pd=N.S&&N.S.pd;if(!pd||N.seat<0||(N.answered&&N.answered.has(pd.id)))return false;return pd.ss?pd.ss.includes(N.seat)&&!pd.done.includes(N.seat):pd.s===N.seat};
   // 這桌一局最多輸贏多少：對莊家的遊戲看自己這局真的押了多少（stake）；
   // 其他的看底注設定，配對桌用標準設定、開房用房主的設定（不超過選單裡的最大值）
   const limits=()=>{const o={...cfg.defaultOpt,...(N.mm?cfg.matchOpt:null)};if(!N.mm)for(const k in cfg.optMax){const v=+(N.lockOpt||{})[k];if(v>0)o[k]=Math.min(v,cfg.optMax[k])}return cfg.lim(o,N.bet||0)};
-  N.paySeen=(id,amt,note)=>{if(N.seat<0)return;amt=H.fairLoss(N,H.clampPay(amt,limits()));N.bet=0;const key='club.net.'+cfg.game+'.'+N.code+'.'+(N.S&&N.S.rn||'')+'.'+id;let done=false;try{done=!!sessionStorage.getItem(key);sessionStorage.setItem(key,'1')}catch(e){}
-    if(!done&&amt&&N.seat>=0)H.wallet.add(amt,cfg.game,note||`連線 ${N.code}`);if(!done&&N.seat>=0)H.played&&H.played(cfg.game,amt||0)};
+  N.paySeen=(id,amt,note)=>{if(N.seat<0)return;const key='club.net.'+cfg.game+'.'+N.code+'.'+(N.S&&N.S.rn||'')+'.'+id;let done=false;try{done=!!sessionStorage.getItem(key);sessionStorage.setItem(key,'1')}catch(e){}
+    if(done)return;amt=H.fairLoss(N,H.clampPay(amt,limits()));N.bet=0;if(amt)H.wallet.add(amt,cfg.game,note||`連線 ${N.code}`);H.played&&H.played(cfg.game,amt||0)};
   function apply(S){if(!N.on)return;N.S=S;if(S.st==='lobby')N.bet=0;
-    if(S.st==='lobby'||!N.lockOpt)N.lockOpt={...S.opt}; // 開打後房主再改底注不算數
+    H.seeOpt(N,S);
     readyBadge(S);N.seat=N.isHost?0:S.seats.findIndex(s=>s.peer&&s.peer===N.me);
     if(S.st==='lobby'){lobby(S);return}cfg.render(S,N)}
   function lobby(S){
@@ -212,7 +220,8 @@ H.netTable=function(cfg){
     if(N.isHost){cfg.optsBind&&cfg.optsBind(r.querySelector('#ntOpt'),N);
       r.querySelector('[data-ns]').onclick=()=>N.start()}
   }
-  N.start=()=>{if(!cfg.noBots)for(let i=0;i<N.seats.length;i++)if(N.seats[i].k==='o')N.seats[i]={k:'b',nm:cfg.botNames[i]};
+  N.start=()=>{const w=H.optWait(N),R=N.R;if(w){H.toast('底注剛改過，等大家看一下就開打');setTimeout(()=>{if(N.R===R&&N.isHost&&N.st==='lobby')N.start()},w);return}
+    if(!cfg.noBots)for(let i=0;i<N.seats.length;i++)if(N.seats[i].k==='o')N.seats[i]={k:'b',nm:cfg.botNames[i]};
     N.st='play';N.res=null;N.gs=null;N.token++;N.publish();Promise.resolve(cfg.start(N,N.token)).catch(e=>console.error(e))};
   N.toLobby=()=>{N.token++;N.seats=N.seats.map(s=>s.k==='b'||s.k==='o'?{k:'o'}:s);N.st='lobby';N.gs=null;N.res=null;N.pd=null;if(N.waiter){clearTimeout(N.waiter.tm);N.waiter=null}if(N.multi){clearTimeout(N.multi.tm);N.multi=null}N.publish()};
   function cleanup(){N.token++;if(N.waiter){clearTimeout(N.waiter.tm);N.waiter=null}if(N.multi){clearTimeout(N.multi.tm);N.multi=null}try{N.R&&N.R.leave()}catch(e){}try{N.unsub&&N.unsub()}catch(e){}

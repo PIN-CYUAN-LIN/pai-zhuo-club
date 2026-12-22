@@ -486,7 +486,7 @@ async function joinNamed(code){try{return await NET.room.join('mj-'+code)}catch(
 async function hostRoom(nm){
   const used=mjTables().map(t=>String(t.c));let code;do code=String(1000+Math.floor(Math.random()*9000));while(used.includes(code));const R=await joinNamed(code);if(!R)return;if(!NET.on){R.leave();return}
   Object.assign(NET,{answered:new Set(),thnSeen:null,evSeen:null,resSeen:null,overSeen:false,lastS:null});
-  Object.assign(NET,{R,code,isHost:true,phase:'room',nm,seat:0,rn:Math.random().toString(36).slice(2,8),acted:false,payT:0,lockOpt:null,pid:0,evn:0,thn:0,rid:0,acks:{},waiter:null,
+  Object.assign(NET,{R,code,isHost:true,phase:'room',nm,seat:0,rn:Math.random().toString(36).slice(2,8),acted:false,payT:0,lockOpt:null,newOpt:null,pid:0,evn:0,thn:0,rid:0,acks:{},waiter:null,
     seats:[{k:'h',nm},{k:'o'},{k:'o'},{k:'o'}],st:'lobby',opt:NET.mm?{base:DEF.base,per:DEF.per,rounds:1,mmzm3:DEF.mmzm3}:{base:G.opt.base,per:G.opt.per,rounds:1,mmzm3:G.opt.mmzm3},G:null,H:null,pd:null,th:null,ev:null,res:null});
   NET.unsub=R.onPeers(hostPeers);publish();
 }
@@ -555,6 +555,7 @@ function hostUI(my){const dead=()=>!alive||!NET.on||my!==gen;
     const human=d&&!isBotSeat(d.i);
     await Hb.sleep((window.__mjFast?0.2:1)*(type==='start'?1600:type==='discard'?(human?500:1100):type==='call'?1300:0));if(dead())await never()}}}
 async function hostStart(){
+  const w=Hb.optWait(NET),R=NET.R;if(w){Hb.toast('底台剛改過，等大家看一下就開打');await Hb.sleep(w);if(NET.R!==R||!NET.isHost||NET.st!=='lobby')return}
   for(let i=0;i<4;i++)if(NET.seats[i].k==='o')NET.seats[i]={k:'b',nm:BOTNM[i]};
   NET.G=newGame({...DEF,...NET.opt});NET.st='play';NET.res=null;publish();
   const my=++gen;
@@ -578,7 +579,7 @@ async function joinRoom(nm,code){
   Object.assign(NET,{R,code,isHost:false,phase:'room',nm,seat:-1,S:null,me:null,answered:new Set(),thnSeen:null,evSeen:null,resSeen:null,overSeen:false,lastS:null});
   R.presence({app:'mj',nm,want:1}).catch(()=>{});
   root.innerHTML=`<div class="panel"><p class="mut" style="margin:0">找房主中…（房號 ${esc(code)}）</p></div>`;
-  Object.assign(NET,{hostPeer:null,acted:false,payT:Date.now(),lockOpt:null});const onCh=ch=>{if(!NET.on||NET.isHost||NET.R!==R)return;
+  Object.assign(NET,{hostPeer:null,acted:false,payT:0,lockOpt:null,newOpt:null});const onCh=ch=>{if(!NET.on||NET.isHost||NET.R!==R)return;
     const meP=ch.peers.find(p=>p.sameTab);if(meP)NET.me=meP.peer;
     const host=Hb.pickHost(NET,'mj',ch.peers,code);
     if(!host){if(NET.S){const was=NET.S;NET.S=null;if(NET.mm&&was.st==='lobby')mmDrop();else{NET.mm=false;hostGone()}}return}
@@ -589,10 +590,10 @@ async function joinRoom(nm,code){
 }
 function hostGone(){U.pending=null;Hb.closeModal();root.innerHTML=`<div class="panel"><h3 style="margin:0 0 6px">房主離開了</h3><p>這桌結束，已經結算的輸贏都算進你的籌碼。</p><button class="btn b2" id="olBack">回大廳選單</button></div>`;
   root.querySelector('#olBack').onclick=()=>{leaveOnline(true);onlineEntry()}}
-function sendAct(a){if(a.id!=null)NET.acted=true;if(a.id!=null)(NET.answered||(NET.answered=new Set())).add(a.id);if(NET.isHost)handleAct(0,a);else NET.R.presence({act:{...a,z:Date.now()}}).catch(()=>{})}
+function sendAct(a){NET.acted=true;if(a.id!=null)(NET.answered||(NET.answered=new Set())).add(a.id);if(NET.isHost)handleAct(0,a);else NET.R.presence({act:{...a,z:Date.now()}}).catch(()=>{})}
 // 把房主的整桌狀態，轉成「我坐在下面」的視角，沿用單人版的畫面
 function applyS(S){
-  if(!NET.on||!alive)return;NET.S=S;if(S.st==='lobby'||!NET.lockOpt)NET.lockOpt={...S.opt}; // 開打後房主再改底台不算數
+  if(!NET.on||!alive)return;NET.S=S;Hb.seeOpt(NET,S);
  
   const m=NET.isHost?0:S.seats.findIndex(s=>s.peer&&s.peer===NET.me);NET.seat=m;const me=m<0?0:m;const rot=j=>(me+j)%4,back=a=>(a-me+4)%4;
   if(S.st==='lobby'){Hb.closeModal();NET.overSeen=false;NET.resSeen=null;renderLobby(S);return}
