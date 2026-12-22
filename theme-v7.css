@@ -1293,19 +1293,19 @@ html body .g-mahjong .tbl .sc.neg {
 
 /* 對手立著的牌背：呼應 cover-mahjong.jpg 的象牙頂面＋溫潤玉綠牌身 */
 html body .g-mahjong .bk {
-  background: linear-gradient(180deg, #f3ead4 0 24%, #2d6c56 26%, #1d4a3b 100%) !important;
+  background: linear-gradient(180deg, #f3ead4 0 24%, var(--mjb1, #2d6c56) 26%, var(--mjb2, #1d4a3b) 100%) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.7),
     0 2px 3px rgba(0, 0, 0, 0.5) !important;
 }
 
 html body .g-mahjong .seatS .bk {
-  background: linear-gradient(90deg, #f3ead4 0 24%, #2d6c56 26%, #1d4a3b 100%) !important;
+  background: linear-gradient(90deg, #f3ead4 0 24%, var(--mjb1, #2d6c56) 26%, var(--mjb2, #1d4a3b) 100%) !important;
 }
 
 html body .g-mahjong .seatS #s1 .bk,
 html body .g-mahjong #s1 .bk {
-  background: linear-gradient(270deg, #f3ead4 0 24%, #2d6c56 26%, #1d4a3b 100%) !important;
+  background: linear-gradient(270deg, #f3ead4 0 24%, var(--mjb1, #2d6c56) 26%, var(--mjb2, #1d4a3b) 100%) !important;
 }
 
 /* 中央牌池 .core：內嵌深墨綠凹池＋細雙金線＋極淡方位羅盤紋，徹底告別空洞感 */
@@ -1388,10 +1388,10 @@ html body .g-mahjong .t.zw::after {
 }
 
 html body .g-mahjong .t.back {
-  background: linear-gradient(160deg, #33725b 0%, #204d3d 100%) !important;
+  background: linear-gradient(160deg, var(--mjb1, #33725b) 0%, var(--mjb2, #204d3d) 100%) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    inset 0 -3px 0 #15362a,
+    inset 0 -3px 0 var(--mjb3, #15362a),
     0 2px 5px rgba(0, 0, 0, 0.42) !important;
 }
 
@@ -1971,3 +1971,33 @@ input::placeholder {
 .due-card:active{transform:translateY(1px)}
 #addBtn{position:relative}
 #addBtn.due::after{content:"";position:absolute;top:-2px;right:-2px;width:11px;height:11px;border-radius:50%;background:#d8553f;border:2px solid #241711}
+
+/* ---------- 牌背外觀（games/skins.js 設定 --skin-back 與 html[data-skin]） ---------- */
+html[data-skin]:not([data-skin=classic]) .pc.bk:not(.cl){background:var(--skin-back) center/100% 100% no-repeat!important;box-shadow:0 0 0 1px rgba(60,40,20,.35),0 3px 8px rgba(0,0,0,.42)!important}
+html[data-skin]:not([data-skin=classic]) body .g-bigtwo .bks i{background:var(--skin-back) center/cover no-repeat!important;box-shadow:0 0 0 1px rgba(60,40,20,.35),0 1px 3px rgba(0,0,0,.48)!important}
+
+/* ---------- 外觀頁 ---------- */
+.skin-link{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;margin:0 0 14px;padding:8px 14px;border-radius:14px;border:1px solid rgba(218,178,106,.28);background:rgba(20,9,7,.45);color:#f3ead8;font:inherit;text-align:left;cursor:pointer}
+.skin-link .fan{display:flex;flex:none;padding-left:12px}
+.skin-link .fan img{width:30px;height:42px;border-radius:4px;margin-left:-12px;box-shadow:0 2px 5px rgba(0,0,0,.5)}
+.skin-link .tx{flex:1;min-width:0;font-size:15px;font-weight:700}
+.skin-link small{display:block;margin-top:2px;font-weight:400;font-size:13px;color:#cab79e}
+.skin-link i{font-style:normal;font-size:22px;color:#cea357}
+.skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:0 0 14px}
+.skin{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 12px 12px;border-radius:16px;border:1px solid rgba(218,178,106,.22);background:rgba(20,9,7,.45);text-align:center}
+.skin.on{border-color:#d9b36a;box-shadow:0 0 0 1px #d9b36a}
+.skin .pv{width:96px;height:134px;border-radius:11px;margin-bottom:8px;object-fit:fill;box-shadow:0 6px 14px rgba(0,0,0,.5)}
+.skin b{font-size:17px}.skin small{font-size:13px;color:var(--mut)}
+.skin .wn{min-height:18px;font-size:13px;color:#9fd0b4;font-variant-numeric:tabular-nums}
+.skin button{width:100%;margin-top:4px}
+.skin button[aria-pressed=true]{background:#d9b36a!important;color:#2b1b0b!important}
+
+/* ---------- 分級標示與條款連結 ---------- */
+.rating{display:flex;gap:12px;align-items:flex-start;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:13px;line-height:1.6;color:var(--mut);text-align:left}
+.rating img{flex:none;width:60px!important;height:60px!important;aspect-ratio:auto!important;border-radius:0!important;margin:0!important}
+.rating b{color:var(--ink)}
+.legal-links{display:flex;flex-wrap:wrap;gap:0 18px;margin:4px 0 0}
+.legal-links a,.agree a{color:var(--hi);text-decoration:underline;text-underline-offset:3px}
+.legal-links a{display:inline-flex;align-items:center;min-height:44px}
+.agree{font-size:13px;line-height:1.6;color:var(--mut);margin:10px 0 0!important}
+.sheet .agree a{color:var(--red)}

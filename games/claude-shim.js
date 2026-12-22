@@ -90,6 +90,15 @@
           await A.signInWithCredential(au, cred); return 'switched' }
       },
       signOut: () => A.signOut(au),
+      // 刪除帳號：先（Google）重新確認身分，再刪雲端存檔和排行榜，最後刪登入帳號。每日領取紀錄規則不准刪，會留著
+      // 回傳 false＝存檔已刪、但登入帳號沒刪成（只登出）
+      async remove(){
+        const u = au.currentUser;
+        if(isG()) await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
+        await F.remove(F.ref(db, 'store/players/' + u.uid));
+        await F.remove(F.ref(db, 'store/data/users/' + u.uid + '/state'));
+        try{ await A.deleteUser(u); return true }catch(e){ await A.signOut(au); return false }
+      },
       // 每日籌碼：d 是台灣日期的起點、n 是累計領取次數、a 是當天領到的金額（Google 10000、訪客 2000）；「一天一次」由資料庫規則把關，不看手機時間
       async grant(){ const s = await F.get(F.ref(db, 'store/grants/' + env.uid)); return s.val() },
       now: () => new Promise(r => F.onValue(F.ref(db, '.info/serverTimeOffset'), s => r(Date.now() + (s.val() || 0)), { onlyOnce: true })),

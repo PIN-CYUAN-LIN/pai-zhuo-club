@@ -1,0 +1,16 @@
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#efe8da;color:#3b322a;font:17px/1.85 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:720px;margin:0 auto;padding:28px 20px 64px}
+.back{display:inline-flex;align-items:center;min-height:44px;color:#7c3a2b;font-weight:700;text-decoration:none}
+h1{font:900 32px/1.35 "Noto Serif TC","Songti TC",Georgia,serif;margin:8px 0 4px}
+.date{margin:0 0 22px;color:#75685a;font-size:14px}
+.key{background:#f8f3e8;border:1px solid #d9ccb5;border-radius:14px;padding:16px 20px;margin:0 0 30px}
+.key p{margin:0 0 8px}.key p:last-child{margin:0}
+h2{font:700 21px/1.5 "Noto Serif TC","Songti TC",Georgia,serif;margin:34px 0 8px;padding-top:20px;border-top:1px solid #d9ccb5}
+p,ul{margin:0 0 12px}ul{padding-left:1.3em}li{margin:0 0 6px}
+a{color:#7c3a2b;text-underline-offset:3px}
+.tw{overflow-x:auto;margin:0 0 14px}table{border-collapse:collapse;width:100%;min-width:520px;font-size:15px;line-height:1.65}
+th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid #d9ccb5}th{color:#75685a;font-weight:700}
+.rate{display:flex;gap:14px;align-items:flex-start}.rate img{flex:none;width:60px;height:60px}
+footer{margin-top:40px;font-size:14px;color:#75685a;display:flex;gap:18px;flex-wrap:wrap}

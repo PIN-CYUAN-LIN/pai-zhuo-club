@@ -13,6 +13,9 @@
 - `games/net.js`：連線對戰共用的牌桌（房主跑引擎，其他人送動作）。七款都能開房：麻將、大老二、德州、橋牌空位補電腦；射龍門、百家樂、二十一點用 `noBots`（空位空著、中途可入座）和 `N.askMany`（同時問多位玩家，例如一起下注）。
   - 快速配對：`Hub.matcher`（在 net.js；沒有伺服器，各瀏覽器照同一套規則找桌、開桌、併桌），麻將的 `match()` 也用它。配對桌在大廳 presence 帶 `mm:1`。
   - 在線人數：`Hub.online`，靠大廳 presence 的 `at`（人在哪個遊戲）算；有 `data-online` 的元素會自動更新。
+- `games/skins.js`：牌背外觀（`window.Skins`），平面牌、3D 牌、外觀頁 `#skins` 共用同一張 canvas 圖。`soon:1` 的款式只能登記「想要」（存 `S.want`，跟著排行榜資料的 `w` 欄上雲端；`sv` 是看過外觀頁）。選用的款式在 `club.skin`。開賣前，擁有紀錄必須改由伺服器寫入。
+- `terms.html`、`privacy.html`、`legal.css`：服務條款與隱私權說明。改到蒐集的資料、收費或規則時要一起改；重要變更把 index.html 的 `TERMS` 加 1，玩家會看到一次通知。
+- `img/rating-15.png`：輔15級官方標識，登入頁和大廳都要看得到，顯示不能小於 45×45（法規要求）。
 - `games/t3d.js` + `games/three.min.js`：3D 牌桌（射龍門、二十一點、百家樂在用），不支援 WebGL 時自動退回平面版。
 
 ## 執行
@@ -32,6 +35,7 @@
 - 起始籌碼：Google 10,000（`START`）、新訪客 2,000（`START_G`）；訪客存檔帶 `S.gs`，綁 Google 時補 8,000 一次。
 - 每日籌碼：`store/grants/<uid>` = `{d, n, a, t}`，Google 10,000、訪客 2,000，一天一次（台灣時間換日）和金額都由資料庫規則擋；當天訪客領過再綁 Google 可補差額。還沒領時大廳卡片和「＋」紅點會提醒（`paintDue`）。金額是 index.html 的 `DAILY`，改的時候 `database.rules.json` 要一起改並發布。
 - 賽季重設：index.html 的 `SEASON` 加 1，所有人的籌碼、累計投入、紀錄就回到起始值（局數勝率保留，舊值在 `S.old`），排行榜只列同一季的人。
+- 刪除帳號：「我的紀錄」最下面，`claude.use('account').remove()` 刪排行榜、存檔、登入帳號；`grants` 規則不准刪，會留著。
 - 籌碼輸贏仍在前端算，懂程式的人還是能改自己的籌碼。要賣籌碼或做有價獎勵之前，一定要先把結算搬到伺服器端。
 
 ## 規則
