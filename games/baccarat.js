@@ -65,7 +65,7 @@ function render(){setTimeout(()=>{if(alive)scrollRoads()},0);
     <div class="row" style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr;gap:8px">
       <button class="btn b3" id="clr" ${busy?'disabled':''}>清除</button><button class="btn b3" id="undo" ${busy||!(st.hist&&st.hist.length)?'disabled':''}>撤銷</button><button class="btn b3" id="re" ${busy||!sum(st.last)?'disabled':''}>重下 ${sum(st.last)?H.fmt(sum(st.last)):''}</button>
       <button class="btn b1" id="go" ${busy||!sum(bt)?'disabled':''}>發牌${sum(bt)?' · '+H.fmt(sum(bt)):''}</button></div>
-    <button class="b3" id="online" style="width:100%;margin-top:8px" ${busy?'disabled':''}>連線對戰（和朋友同桌）</button>
+    <button class="b3" id="online" style="width:100%;margin-top:8px" ${busy?'disabled':''}>連線對戰（配對或開房）</button>
     <div class="roads"><div class="rlab">大路</div><div class="bigrd" id="bigR">${bigRoad()}</div><div class="rlab">珠盤路</div><div class="road" id="beadR">${st.road.slice(-72).map(x=>`<i class="${x}">${{B:'莊',P:'閒',T:'和'}[x]}</i>`).join('')}</div></div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:var(--mut)"><input type="checkbox" id="sqT" ${st.sq!==false?'checked':''} style="width:20px;height:20px"> 自己咪牌（押哪邊就由你翻哪邊的牌）</label>
     ${window.Hub3D?`<div class="row" style="margin-top:8px">${Hub3D.toggleHTML()}</div>`:''}<div class="stat"><span>莊 ${cnts.B}</span><span>閒 ${cnts.P}</span><span>和 ${cnts.T}</span><span>牌靴剩 ${st.shoe.length} 張</span></div>

@@ -680,12 +680,12 @@ function home(){document.body.classList.remove('ingame','wide');updTop(null);
   $('topIn').querySelector('.backb')?.remove();$('topIn').querySelector('.gname')?.remove();$('logo').style.display='';
   const v=$('view');
   const gr=growth(S.chips,S.inv);
-  v.innerHTML=`<div class="hero hero-img"><div class="hcap"><h1>今天坐哪桌？</h1><p>${GAMES.length} 張桌子 · 都能開房連線</p></div></div>
+  v.innerHTML=`<div class="hero hero-img"><div class="hcap"><h1>今天坐哪桌？</h1><p>${GAMES.length} 張桌子 · 都能連線對戰</p><p class="onl"><span data-online="" hidden></span></p></div></div>
     <div class="me-card"><div><span class="mut">我的成長率</span><b class="${gr>0?'pos':gr<0?'neg':''}">${(gr>=0?'+':'')+(gr*100).toFixed(1)}%</b><span class="mut">累計投入 ${fmt(S.inv)} · 打了 ${S.rounds} 局</span></div>
       <div class="row" style="flex-wrap:nowrap"><button class="b3" data-go="me">我的紀錄</button><button class="btn b4" data-go="rank">排行榜</button></div></div>
     <div class="grid">${GAMES.map(g=>{const n=S.net[g.id]||0;return `<button class="gc" data-g="${g.id}" style="--f1:${g.felt[0]};--f2:${g.felt[1]}">
       <div class="art">${g.art}${COVERS.includes(g.id)?`<img class="cov" src="img/cover-${g.id}.jpg" alt="" decoding="async" onerror="this.remove()">`:''}</div>${n?`<span class="net">${sgn(n)}</span>`:''}
-      <div class="tx"><b>${g.name}</b><span class="d">${g.sub}</span></div></button>`}).join('')}
+      <div class="tx"><b>${g.name}</b><span class="d">${g.sub}</span><span class="onl" data-online="${g.id}" hidden></span></div></button>`}).join('')}
       <button class="gc rank" data-go="rank" style="--f1:#6b5a3a;--f2:#43361f"><div class="art"><img class="cov" src="img/cover-rank.jpg" alt="" decoding="async" onerror="this.remove()"></div><div class="tx"><b>排行榜</b><span class="d">比成長率，看誰最會贏</span></div></button></div>
     <div class="hist"><h2>籌碼紀錄</h2><ul>${S.log.length?S.log.slice(0,12).map(l=>{const g=GAMES.find(x=>x.id===l.g);return `<li><span>${g?g.name:'新增籌碼'}${l.m?` · <span class="mut">${esc(l.m)}</span>`:''}</span><span class="v ${l.n>0?'pos':'neg'}">${sgn(l.n)}</span></li>`}).join(''):'<li class="mut">還沒有紀錄</li>'}</ul></div>
     <p class="mut" style="font-size:13px;margin-top:14px">${CL.acct==='synced'?'籌碼和進度有備份到雲端，綁在這個瀏覽器；清掉瀏覽器資料就會變成新玩家。':'籌碼和進度目前只存在這台裝置（連不上雲端）。'}</p>
@@ -693,6 +693,7 @@ function home(){document.body.classList.remove('ingame','wide');updTop(null);
       <span class="mut" style="font-size:14px">電腦節奏</span><div class="seg" id="paceSeg">${[[0.7,'緊湊'],[1,'標準'],[1.4,'悠閒']].map(([v,l])=>`<button data-p="${v}" class="${pace===v?'on':''}">${l}</button>`).join('')}</div></div>`;
   v.querySelectorAll('.gc').forEach(b=>b.onclick=()=>{location.hash=b.dataset.g});
   v.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.go});
+  Hub.paintOnline&&Hub.paintOnline();
   $('paceSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;pace=+b.dataset.p;try{localStorage.setItem('club.pace',pace)}catch(e){}home()};
   $('muteBtn').onclick=()=>{mute=!mute;try{localStorage.setItem('club.mute',mute?'1':'0')}catch(e){}mute?bgmStop():bgmStart();home()};
   $('bgmBtn').onclick=()=>{bgmSet(!BGM.on);home()};
@@ -701,7 +702,7 @@ function home(){document.body.classList.remove('ingame','wide');updTop(null);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let rankUnsub=null;
 function route(){
-  const id=location.hash.slice(1);if(rankUnsub){rankUnsub();rankUnsub=null}
+  const id=location.hash.slice(1);window.Hub.here&&Hub.here(GAMES.some(x=>x.id===id)?id:null);if(rankUnsub){rankUnsub();rankUnsub=null}
   if(id==='rank'||id==='me'){document.body.classList.remove('wide');updTop(null);if(cur){try{cur.unmount&&cur.unmount()}catch(e){}cur=null}closeModal();window.scrollTo(0,0);subHeader(id==='rank'?'排行榜':'我的紀錄');id==='rank'?rankPage():mePage();return}const g=GAMES.find(x=>x.id===id);
   if(cur){try{cur.unmount&&cur.unmount()}catch(e){}cur=null}
   closeModal();window.scrollTo(0,0);
@@ -762,11 +763,13 @@ $('addIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault()
 $('addGo').onclick=()=>{const n=Math.floor(+$('addIn').value);if(!(n>0)){toast('請輸入正整數');return}if(n>100000000){toast('一次最多一億');return}
   wallet.add(n,'','新增籌碼');sfx('chip');toast(`已加入 ${fmt(n)}`);$('addIn').value='';$('addM').classList.remove('on');if(!cur)home()};
 function showHelp(){modal(`<div class="guide"><h3>連線怎麼玩</h3>
-  <p style="margin:0">七款遊戲都能和朋友連線同桌，各用各的手機、不用註冊。一個人開房當房主，其他人用房號加入。麻將、大老二、德州撲克、橋牌的空位由電腦補；射龍門、百家樂、二十一點是大家一起對莊家，空位就空著。</p>
+  <p style="margin:0">七款遊戲都能連線同桌，各用各的手機、不用註冊。按「快速配對」會找線上其他玩家湊一桌；要跟朋友打，就一個人開房當房主，其他人用房號加入。麻將、大老二、德州撲克、橋牌的空位由電腦補；射龍門、百家樂、二十一點是大家一起對莊家，空位就空著。</p>
+  <h4><i>★</i>快速配對</h4>
+  <ul><li>進想玩的遊戲，按「連線對戰」，填暱稱，再按「快速配對」。</li><li>湊到兩個人就開始倒數，人滿會提早開打。空位由電腦補；對莊家的三款可以中途加入。</li><li>底台、盲注和下注上限用固定的標準設定。大廳會顯示現在有多少人在線上。</li></ul>
   <h4><i>1</i>把網址傳給朋友</h4>
   <ol><li>朋友用手機打開同一個網址就好，不用註冊帳號。</li></ol>
   <h4><i>2</i>房主開房</h4>
-  <ol><li>進想玩的遊戲，按「連線對戰」。</li><li>填暱稱，按「開新房間」，會拿到一組四位數房號。</li><li>把房號傳給朋友（LINE 就可以）。</li></ol>
+  <ol><li>進想玩的遊戲，按「連線對戰」。</li><li>填暱稱，按「開新房間（跟朋友）」，會拿到一組四位數房號。</li><li>把房號傳給朋友（LINE 就可以）。</li></ol>
   <h4><i>3</i>朋友加入</h4>
   <ol><li>進同一個遊戲，按「連線對戰」，填暱稱。</li><li>輸入房號按「加入」，或直接點「現在開著的桌」裡的那一桌。</li><li>入座後等房主開始。座位滿了的人可以觀戰。</li></ol>
   <h4><i>4</i>開打</h4>
@@ -788,7 +791,7 @@ function showHelp(){modal(`<div class="guide"><h3>連線怎麼玩</h3>
   <ul><li><b>按「連線對戰」顯示沒辦法連線</b>：連不上連線伺服器。確認網路正常後重新整理；學校或公司網路擋住時換手機網路試試。</li>
     <li><b>輸入房號找不到房間</b>：確認四位數沒打錯，而且是在同一個遊戲裡加入；房主的頁面要開著。</li>
     <li><b>沒出現在排行榜</b>：要打滿 10 局才會上榜。</li></ul>
-  <div class="note">連線是透過房主的手機同步整桌狀態，懂技術的人看得到別人的牌，適合跟朋友打，不建議跟不熟的人賭真的東西。籌碼是虛擬的，存在各自手機的瀏覽器裡。</div>
+  <div class="note">連線是透過房主的手機同步整桌狀態，懂技術的人看得到別人的牌，配對到陌生人時當娛樂就好，不要賭真的東西。籌碼是虛擬的，存在各自手機的瀏覽器裡。</div>
   <div class="btnrow"><button class="btn b2 full" data-close>知道了</button></div></div>`)}
 $('helpBtn').onclick=showHelp;
 const ONLINE_GAMES=['mahjong','bigtwo','holdem','bridge'];

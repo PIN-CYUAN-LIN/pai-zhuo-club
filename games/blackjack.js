@@ -50,7 +50,7 @@ function render(){
   const dt=dl.length?(hideHole?total([dl[0]]):total(dl)):null;
   const hand=st.hands[st.cur];
   let acts='';
-  if(ph==='bet'||ph==='done')acts=`<div style="margin-top:10px">${H.betBar('bjBet',st.bet)}</div><button class="btn b1" id="deal" style="width:100%;margin-top:10px" ${Date.now()<lockUntil?'disabled':''}>發牌 · ${H.fmt(st.bet)}</button><button class="b3" id="online" style="width:100%;margin-top:8px">連線對戰（和朋友同桌）</button>`;
+  if(ph==='bet'||ph==='done')acts=`<div style="margin-top:10px">${H.betBar('bjBet',st.bet)}</div><button class="btn b1" id="deal" style="width:100%;margin-top:10px" ${Date.now()<lockUntil?'disabled':''}>發牌 · ${H.fmt(st.bet)}</button><button class="b3" id="online" style="width:100%;margin-top:8px">連線對戰（配對或開房）</button>`;
   else if(ph==='play'&&!busy){const two=hand.cards.length===2;
     const canD=two&&!hand.splitAces&&H.wallet.get()>=hand.bet,canS=two&&v(hand.cards[0])===v(hand.cards[1])&&st.hands.length<4&&H.wallet.get()>=hand.bet,canR=two&&st.hands.length===1;
     acts=`<div class="acts"><button class="btn b2" data-a="hit">要牌</button><button class="btn b1" data-a="stand">停牌</button><button class="btn b4" data-a="dbl" ${canD?'':'disabled'}>加倍</button>

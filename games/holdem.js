@@ -75,7 +75,7 @@ function sitScreen(){
   root.innerHTML=`<div class="felt" style="text-align:center;padding:24px 14px"><h2 style="font:900 26px 'Noto Serif TC',serif;margin:0 0 6px">入座</h2>
     <p style="color:#cfe0dc;margin:0 0 14px">四人桌（你 + 三家電腦），無限注。每人 100 個大盲上桌，每一手的輸贏直接進出你的籌碼。</p>
     <div class="row" style="justify-content:center">${STAKES.map(([a,b],i)=>`<button class="btn ${i===0?'b4':'b3'}" data-st="${i}">盲注 ${a}/${b}<br><small>桌上 ${H.fmt(b*100)}</small></button>`).join('')}</div></div>
-    <p class="mut" style="font-size:13px">桌上籌碼輸光會自動補回 100 個大盲（輸掉的已經從你的籌碼扣過）。電腦輸光會換人上桌。</p><button class="btn b4" data-on style="margin-top:6px">連線對戰（和朋友同桌）</button>`;
+    <p class="mut" style="font-size:13px">桌上籌碼輸光會自動補回 100 個大盲（輸掉的已經從你的籌碼扣過）。電腦輸光會換人上桌。</p><button class="btn b4" data-on style="margin-top:6px">連線對戰（配對或開房）</button>`;
   root.onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.on!=null){tok++;NET.open();return}if(!b||b.dataset.st==null)return;const [sb,bb]=STAKES[+b.dataset.st];if(!H.needChips(bb))return;
 const used=[];const seats=[{name:'你',stack:bb*100,bot:false}];for(let i=0;i<3;i++){const n=newBot(bb,used);used.push(n.name);seats.push(n)}
     T={sb,bb,btn:Math.floor(Math.random()*4),seats};save();bindTable();play()};

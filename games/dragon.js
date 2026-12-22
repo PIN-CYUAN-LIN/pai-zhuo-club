@@ -44,7 +44,7 @@ function render(anim){
   const W=H.wallet.get(),p=st.posts.length===2?st.posts.slice().sort((a,b)=>val(a)-val(b)):st.posts,c=st.phase==='bet'?counts():null;
   st.bet=Math.max(10,Math.min(st.bet,Math.max(10,W)));st.bet=Math.round(st.bet/10)*10;
   let gate='',odds='',acts='';
-  if(st.phase==='idle'){gate=st.msg||`每局底注 ${ANTE}，看完兩根門柱再決定射不射`;acts=`<button class="btn b1" id="deal" style="width:100%;margin-top:12px">發牌（底注 ${ANTE}）</button><button class="b3" id="online" style="width:100%;margin-top:8px">連線對戰（和朋友同桌）</button>`}
+  if(st.phase==='idle'){gate=st.msg||`每局底注 ${ANTE}，看完兩根門柱再決定射不射`;acts=`<button class="btn b1" id="deal" style="width:100%;margin-top:12px">發牌（底注 ${ANTE}）</button><button class="b3" id="online" style="width:100%;margin-top:8px">連線對戰（配對或開房）</button>`}
   else if(st.phase==='bet'){
     if(c.pair){gate=`兩柱都是 <b>${rn(c.lo)}</b>，猜第三張比較大還是比較小`;odds=`<span>大 <b>${pct(c.ab,c.n)}</b></span><span>小 <b>${pct(c.be,c.n)}</b></span><span>三條 <b>${pct(c.sm,c.n)}</b></span>`;
       acts=`<div class="acts p3"><button class="btn b3" id="pass">不射</button><button class="btn b1" data-g="lo">猜小</button><button class="btn b1" data-g="hi">猜大</button></div>`}

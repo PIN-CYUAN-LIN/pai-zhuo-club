@@ -173,7 +173,7 @@ function finish(w){
 const encC=cs=>cs.map(c=>String.fromCharCode(65+(c.r-2)*4+c.s)).join('');
 const decC=x=>[...(x||'')].map(ch=>{const v=ch.charCodeAt(0)-65;return{r:Math.floor(v/4)+2,s:v%4}});
 function netTable(){return H.netTable({game:'bigtwo',title:'大老二',seats:4,seatLabels:['1','2','3','4'],botNames:['電腦阿宏','電腦小美','電腦老李','電腦阿珠'],
-  defaultOpt:{unit:settings().unit},root:()=>root,
+  defaultOpt:{unit:settings().unit},matchOpt:{unit:10},root:()=>root,
   optsHTML:(o,host)=>host?`<p class="mut" style="margin:0 0 6px;font-size:14px">每張牌多少籌碼</p><div class="seg">${[10,50,100,500].map(u=>`<button data-u="${u}" class="${o.unit===u?'on':''}">${u}</button>`).join('')}</div>`:`<p class="mut" style="margin:0;font-size:14px">每張 ${o.unit}</p>`,
   optsBind:(el,N)=>{el.onclick=e=>{const b=e.target.closest('[data-u]');if(!b)return;N.opt.unit=+b.dataset.u;N.publish()}},
   start:hostRun,render:netRender,back:()=>{PN=['你','阿宏','小美','老李'];newRound()}})}

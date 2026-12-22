@@ -41,12 +41,15 @@
       return { peer, sameTab: peer === me, presence: c.p || {} };
     });
     function emit(gone){ const ch = { peers: list(), left: gone || [] }; subs.forEach(cb => { try{ cb(ch) }catch(e){ console.error(e) } }) }
-    F.onDisconnect(myRef).remove();
-    F.set(myRef, { p: enc(mine), t: F.serverTimestamp() });
+    const put = () => F.set(myRef, { p: enc(mine), t: F.serverTimestamp() });
+    // 每次連上（包含斷線重連）都重新登記，手機切走再回來不會從房間消失
+    const offI = F.onValue(F.ref(db, '.info/connected'), s => {
+      if(!s.val() || left) return; F.onDisconnect(myRef).remove(); put().catch(()=>{}) });
     const listRef = F.ref(db, base);
     const offA = F.onChildAdded(listRef, s => { const v = s.val(); if(!v) return; peers.set(s.key, v.p); emit() });
     const offC = F.onChildChanged(listRef, s => { const v = s.val(); if(!v) return; peers.set(s.key, v.p); emit() });
     const offR = F.onChildRemoved(listRef, s => {
+      if(s.key === me && !left){ put().catch(()=>{}); return } // 舊連線逾時把自己清掉了，補回去
       const old = list().find(p => p.peer === s.key); peers.delete(s.key); cache.delete(s.key); emit(old ? [old] : []) });
     return {
       peers: list,
@@ -58,7 +61,7 @@
         await F.set(myRef, { p: s, t: F.serverTimestamp() });
       },
       async join(n){ return makeRoom(env, name + '~' + n) },
-      async leave(){ left = true; offA(); offC(); offR(); subs.clear(); await F.remove(myRef).catch(()=>{}) }
+      async leave(){ left = true; offI(); offA(); offC(); offR(); subs.clear(); await F.remove(myRef).catch(()=>{}) }
     };
   }
 
@@ -86,10 +89,11 @@
   }
 
   const LOBBY = 'lobby';
+  let lobby = null; // 大廳只進一次：在線人數、開著的桌、配對共用同一份 presence
   window.claude = {
     async use(what){
       const env = await init();
-      if(what === 'room') return makeRoom(env, LOBBY);
+      if(what === 'room') return lobby || (lobby = makeRoom(env, LOBBY));
       if(what === 'db') return makeDb(env);
       if(what === 'user') return { id: async () => env.uid };
       return null;
