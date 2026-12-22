@@ -463,7 +463,7 @@ body::before{background:var(--fiber),radial-gradient(110% 80% at 50% 25%,transpa
 @media(max-width:430px){.logo{font-size:18px!important}.logo::before{width:24px!important;height:24px!important}}
 .logo{gap:8px}.logo::before{content:'';width:28px;height:28px;border-radius:8px;background:url(img/favicon.png) center/cover;box-shadow:0 0 0 1px rgba(240,205,140,.5),0 2px 4px rgba(0,0,0,.5);flex:none}
 </style>
-<link rel="stylesheet" href="theme-v7.css?v=20261222c">
+<link rel="stylesheet" href="theme-v7.css?v=20261222d">
 <main id="view" class="page"></main>
 
 <div class="modal" id="addM"><div class="sheet" id="addS"></div></div>
@@ -482,7 +482,7 @@ window.FIREBASE_CONFIG = {
   appId: "1:1072106558756:web:734359a7cdfab686714fb1"
 };
 </script>
-<script src="games/claude-shim.js?v=20261222c"></script>
+<script src="games/claude-shim.js?v=20261222d"></script>
 <script>
 {
 // ===== 錢包與大廳 =====
@@ -495,10 +495,14 @@ const LOAD_T=S.t||0; // 這台裝置打開時本地存檔的時間，用來跟�
 S.stats=S.stats||{};S.rounds=S.rounds||0;S.hist=S.hist||[{t:Date.now(),c:S.chips,i:S.inv}];
 const logged=()=>{try{const v=localStorage.getItem('clublogin');return v==='google'||v==='guest'?v:null}catch(e){return null}};
 const setLogin=v=>{try{v?localStorage.setItem('clublogin',v):localStorage.removeItem('clublogin')}catch(e){}};
+// 起始籌碼：Google 10,000、新訪客 2,000（S.gs 標記訪客起步，之後綁 Google 補差額一次）
+const START_G=2000;
+const pristine=()=>!S.rounds&&S.chips===START&&S.inv===START&&!S.log.length;
+const setStart=n=>Object.assign(S,{chips:n,inv:n,log:[],net:{},hist:[{t:Date.now(),c:n,i:n}]});
 // 賽季：SEASON 加 1，所有人下次打開（本機和雲端存檔都算）籌碼就重設回起始值；局數和勝率保留，舊數字留在 S.old
 const SEASON=2;
-function season(){if(S.ep===SEASON)return false;const had=S.rounds>0||S.chips!==START||S.inv!==START;
-  if(had){S.old={ep:S.ep||1,chips:S.chips,inv:S.inv,net:S.net,t:S.t||0};Object.assign(S,{chips:START,inv:START,log:[],net:{},hist:[{t:Date.now(),c:START,i:START}]})}
+function season(){if(S.ep===SEASON)return false;const base=S.gs?START_G:START,had=S.rounds>0||S.chips!==base||S.inv!==base;
+  if(had){S.old={ep:S.ep||1,chips:S.chips,inv:S.inv,net:S.net,t:S.t||0};setStart(base)}
   S.ep=SEASON;return had}
 const dropTable=()=>{try{localStorage.removeItem('club.holdem')}catch(e){}}; // 德州桌上籌碼另外存，一起清掉
 const NEW_SEASON=season();if(NEW_SEASON){dropTable();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -518,7 +522,7 @@ const wallet={
     else S.log.unshift({t:Date.now(),n,g:game||'',m:note||'',open:!!(opt&&opt.open)});S.log=S.log.slice(0,40);save();showWallet(true)},
   can:n=>S.chips>=n
 };
-function showWallet(fl){const w=$('wal');if(!walAnim)$('walN').textContent=fmt(S.chips);w.classList.toggle('neg',S.chips<0);if(fl){w.classList.remove('flash');void w.offsetWidth;w.classList.add('flash')}}
+function showWallet(fl){const w=$('wal');if(!walAnim)$('walN').textContent=!logged()&&pristine()?'未登入':fmt(S.chips);w.classList.toggle('neg',S.chips<0);if(fl){w.classList.remove('flash');void w.offsetWidth;w.classList.add('flash')}}
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1800)}
 // 音效
 let AC=null;let mute=false;try{mute=localStorage.getItem('club.mute')==='1'}catch(e){}
@@ -646,7 +650,7 @@ function adopt(d,quiet){
   if(!d||!d.S||typeof d.S.chips!=='number')return false;
   S={chips:START,log:[],net:{},...d.S};norm();const fresh=season();
   try{localStorage.setItem(KEY,JSON.stringify(S));for(const [k,v] of Object.entries(d.store||{}))if(k.startsWith('club.')&&k!==KEY&&typeof v==='string')localStorage.setItem(k,v)}catch(e){}
-  if(fresh){dropTable();toast('新賽季開始，籌碼重設回 '+fmt(START))}
+  if(fresh){dropTable();toast('新賽季開始，籌碼重設回 '+fmt(S.inv))}
   try{pace=+localStorage.getItem('club.pace')||1;mute=localStorage.getItem('club.mute')==='1'}catch(e){}
   showWallet(true);if(!cur)route();else if(!quiet)toast('已載入帳號裡的進度');return true}
 function startAcct(){
@@ -661,7 +665,7 @@ function startAcct(){
     if(d&&d.dev!==DEV&&(d.t||0)>(S.t||0))adopt(d,true);
   },()=>{clearTimeout(tm);CL.decided=true;CL.acct='local'});
 }
-function pushAcct(now){if(CL.hold||!CL.ready||!CL.decided)return;clearTimeout(CL.atm);CL.atm=setTimeout(async()=>{
+function pushAcct(now){if(CL.hold||!logged()||!CL.ready||!CL.decided)return;clearTimeout(CL.atm);CL.atm=setTimeout(async()=>{
   try{await CL.db.doc('data/users/'+CL.uid+'/state').set({S,store:localPack(),t:S.t||Date.now(),dev:DEV});CL.acct='synced'}catch(e){CL.acct='readonly'}},now?100:2500)}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){pushAcct(true);cloudSync(true)}});
 function cloudSync(now){if(CL.hold||!CL.ready||!logged())return;clearTimeout(CL.tm);CL.tm=setTimeout(async()=>{
@@ -685,7 +689,7 @@ async function signIn(){
     modal('<h3>請用瀏覽器打開</h3><p style="font-size:15px">Google 不允許在這個 App 的內建瀏覽器登入。點右上角選單，選「用瀏覽器開啟」，再登入一次。</p><div class="btnrow"><button class="btn b2 full" data-close>知道了</button></div>');return false}
   try{const r=await CL.ac.signIn(()=>ask('這個帳號已經有進度',`這個 Google 帳號以前玩過，登入後會換成它原本的籌碼和紀錄。這台裝置目前的訪客進度（${fmt(S.chips)} 籌碼）不會合併，會消失。`,'改用原本的進度'));
     if(r==='switched'){resetLocal('google');return true}
-    if(r==='linked'){CL.google=true;setLogin('google');pushAcct(true);cloudSync(true);toast('登入成功，進度都留著');refreshPage();return true}
+    if(r==='linked'){CL.google=true;setLogin('google');const gs=S.gs;if(gs){delete S.gs;wallet.add(START-START_G,'','Google 起始籌碼')}showWallet();pushAcct(true);cloudSync(true);toast(gs?`登入成功，補發起始籌碼 ${fmt(START-START_G)}`:'登入成功，進度都留著');refreshPage();return true}
   }catch(e){const c=e&&e.code||'';
     if(/popup-closed|cancelled-popup|user-cancelled/.test(c))return false;
     toast(c==='auth/popup-blocked'?'瀏覽器擋住了登入視窗，請允許彈出視窗':c==='auth/operation-not-allowed'?'Google 登入還沒開放':'登入失敗，等一下再試')}
@@ -694,9 +698,9 @@ async function signOut(){if(!await ask('登出？','進度會留在你的 Google
   try{await CL.db.doc('data/users/'+CL.uid+'/state').set({S,store:localPack(),t:S.t||Date.now(),dev:DEV})}catch(e){toast('進度還沒備份成功，先不登出，確認網路後再試');return}
   CL.hold=true;try{await CL.ac.signOut()}catch(e){CL.hold=false;toast('登出失敗，等一下再試');return}resetLocal()}
 function refreshPage(){if(!cur)route()}
-async function guestIn(b){if(b)b.disabled=true;for(let i=0;i<16&&!CL.ready;i++)await sleep(500);
+async function guestIn(b){if(b)b.disabled=true;for(let i=0;i<20&&!(CL.ready&&CL.decided);i++)await sleep(500);
   if(!CL.ready){if(b)b.disabled=false;toast('連不上伺服器，確認網路後再試');return}
-  setLogin('guest');pushAcct(true);cloudSync(true);$('addM').classList.remove('on');toast('已用訪客登入');refreshPage()}
+  setLogin('guest');if(pristine()){setStart(START_G);S.gs=1;save();showWallet()}pushAcct(true);cloudSync(true);$('addM').classList.remove('on');toast('已用訪客登入');refreshPage()}
 const G_BTN='<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" style="flex:none"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M47 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.9c-.6 3-2.2 5.5-4.8 7.2l7.7 6C44.4 38 47 31.8 47 24.6z"/><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-7.9-6.2a24 24 0 0 0 0 21.6l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z"/></svg>用 Google 登入';
 const loginBtns=()=>`<div class="lgb">${gBtn}<button class="btn b2" data-guest>訪客登入</button></div>`;
 const gBtn=`<button class="gbtn" data-gin>${G_BTN}</button>`;
@@ -738,7 +742,7 @@ function home(){document.body.classList.remove('ingame','wide');updTop(null);
   const v=$('view');
   const gr=growth(S.chips,S.inv);
   v.innerHTML=`<div class="hero hero-img"><div class="hcap"><h1>今天坐哪桌？</h1><p>${GAMES.length} 張桌子 · 都能連線對戰</p><p class="onl"><span data-online="" hidden></span></p></div></div>
-    <div class="me-card"><div><span class="mut">我的成長率</span><b class="${gr>0?'pos':gr<0?'neg':''}">${(gr>=0?'+':'')+(gr*100).toFixed(1)}%</b><span class="mut">累計投入 ${fmt(S.inv)} · 打了 ${S.rounds} 局</span></div>
+    <div class="me-card"><div><span class="mut">我的成長率</span><b class="${gr>0?'pos':gr<0?'neg':''}">${(gr>=0?'+':'')+(gr*100).toFixed(1)}%</b><span class="mut">${!logged()&&pristine()?'登入後開始計算':`累計投入 ${fmt(S.inv)} · 打了 ${S.rounds} 局`}</span></div>
       <div class="row" style="flex-wrap:nowrap"><button class="b3" data-go="me">我的紀錄</button><button class="btn b4" data-go="rank">排行榜</button></div></div>
     <div class="grid">${GAMES.map(g=>{const n=S.net[g.id]||0;return `<button class="gc" data-g="${g.id}" style="--f1:${g.felt[0]};--f2:${g.felt[1]}">
       <div class="art">${g.art}${COVERS.includes(g.id)?`<img class="cov" src="img/cover-${g.id}.jpg" alt="" decoding="async" onerror="this.remove()">`:''}</div>${n?`<span class="net">${sgn(n)}</span>`:''}
@@ -772,7 +776,7 @@ function route(){
 function loginPage(g){document.body.classList.remove('ingame','wide');updTop(null);subHeader(g.name);
   $('view').innerHTML=`<div class="panel lgp">${COVERS.includes(g.id)?`<img src="img/cover-${g.id}.jpg" alt="" onerror="this.remove()">`:''}<h3>登入後開始玩</h3>
     <p class="mut">選一種方式登入，下次打開不用再登一次。</p>${loginBtns()}
-    <table class="rk"><thead><tr><th></th><th>Google</th><th>訪客</th></tr></thead><tbody><tr><td>每日籌碼</td><td>${fmt(DAILY.google)}</td><td>${fmt(DAILY.guest)}</td></tr><tr><td>連線對戰、排行榜</td><td>可以</td><td>可以</td></tr><tr><td>換手機接著玩</td><td>可以</td><td>不行</td></tr></tbody></table>
+    <table class="rk"><thead><tr><th></th><th>Google</th><th>訪客</th></tr></thead><tbody><tr><td>起始籌碼</td><td>${fmt(START)}</td><td>${fmt(START_G)}</td></tr><tr><td>每日籌碼</td><td>${fmt(DAILY.google)}</td><td>${fmt(DAILY.guest)}</td></tr><tr><td>連線對戰、排行榜</td><td>可以</td><td>可以</td></tr><tr><td>換手機接著玩</td><td>可以</td><td>不行</td></tr></tbody></table>
     <p class="mut" style="font-size:13px;margin:10px 0 0">訪客的進度綁在這個瀏覽器，清掉瀏覽器資料就沒了。之後改用 Google 登入，進度會留著。</p></div>`}
 function subHeader(name){
   $('logo').style.display='none';
@@ -799,7 +803,7 @@ function detailHTML(p,mine){
     <h4>最近紀錄</h4><ul class="loglist">${(p.log||[]).slice(0,12).map(l=>{const g=GAMES.find(x=>x.id===l.g);return `<li><span>${g?g.name:'加籌碼'}${l.m?` · <span class="mut">${esc(l.m)}</span>`:''}<br><span class="mut" style="font-size:12px">${new Date(l.t).toLocaleString()}</span></span><span class="${l.n>0?'pos':'neg'}" style="font-weight:700;white-space:nowrap">${sgn(l.n)}</span></li>`}).join('')||'<li class="mut">沒有紀錄</li>'}</ul>`}
 function mePage(){const v=$('view');const me={nm:localStorage.getItem('club.nick')||'我',chips:S.chips,inv:S.inv,gr:growth(S.chips,S.inv),rounds:S.rounds,stats:S.stats,hist:S.hist.concat([{t:Date.now(),c:S.chips,i:S.inv}]),log:S.log};
   const sync={synced:''+(CL.google?'進度存在你的 Google 帳號，換裝置登入就能接著玩。':'進度綁在這個瀏覽器；換手機或清掉瀏覽器資料就沒了。'),loading:'正在讀取帳號裡的進度…',readonly:'雲端拒絕寫入，進度暫時只存在這台裝置。',local:'連不上雲端，進度只存在這台裝置。'}[CL.acct]||'';
-  v.innerHTML=`<div class="panel" style="margin-bottom:10px;font-size:14px"><b>存檔位置</b>　${sync}${CL.google?'':CL.ready?`<div style="margin-top:10px">${gBtn}</div>`:''}</div><div class="panel">${detailHTML(me,true)}</div><p class="mut" style="font-size:13px;margin-top:10px">成長率＝（目前籌碼－累計投入）÷ 累計投入。累計投入是起始的 10,000 加上每天領的籌碼，所以光靠領籌碼衝不上排行榜。</p>`}
+  v.innerHTML=`<div class="panel" style="margin-bottom:10px;font-size:14px"><b>存檔位置</b>　${sync}${CL.google?'':CL.ready?`<div style="margin-top:10px">${gBtn}</div>`:''}</div><div class="panel">${detailHTML(me,true)}</div><p class="mut" style="font-size:13px;margin-top:10px">成長率＝（目前籌碼－累計投入）÷ 累計投入。累計投入是起始籌碼加上每天領的籌碼，所以光靠領籌碼衝不上排行榜。</p>`}
 function rankPage(){
   const v=$('view');
   if(!CL.ready){v.innerHTML=`<div class="panel"><h3 style="margin:0 0 6px">排行榜暫時看不到</h3><p>現在連不上雲端，排行榜讀不到。你的個人紀錄還是可以在「我的紀錄」看。</p><button class="btn b2" onclick="location.hash='me'">看我的紀錄</button></div>`;return}
@@ -869,19 +873,19 @@ $('themeTop').onclick=()=>applyTheme(document.documentElement.dataset.theme==='d
 // 鍵盤快捷鍵：交給目前這桌處理（打字中或彈窗開著時不處理）
 document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;if(document.querySelector('.modal.on'))return;if(cur&&cur.key){if(cur.key(e))e.preventDefault()}});
 window.addEventListener('hashchange',route);
-window.addEventListener('DOMContentLoaded',()=>{showWallet();route();if(NEW_SEASON)toast('新賽季開始，籌碼重設回 '+fmt(START))});
+window.addEventListener('DOMContentLoaded',()=>{showWallet();route();if(NEW_SEASON)toast('新賽季開始，籌碼重設回 '+fmt(S.inv))});
 window.Hub.needChips=(n)=>{if(S.chips>=n)return true;toast('籌碼不夠');addSheet();return false};
 }
 </script>
-<script src="games/t3d.js?v=20261222c"></script>
-<script src="games/net.js?v=20261222c"></script>
-<script src="games/dragon.js?v=20261222c"></script>
-<script src="games/mahjong-core.js?v=20261222c"></script>
-<script src="games/mahjong.js?v=20261222c"></script>
-<script src="games/baccarat.js?v=20261222c"></script>
-<script src="games/blackjack.js?v=20261222c"></script>
-<script src="games/holdem.js?v=20261222c"></script>
-<script src="games/bigtwo.js?v=20261222c"></script>
-<script src="games/bridge.js?v=20261222c"></script>
+<script src="games/t3d.js?v=20261222d"></script>
+<script src="games/net.js?v=20261222d"></script>
+<script src="games/dragon.js?v=20261222d"></script>
+<script src="games/mahjong-core.js?v=20261222d"></script>
+<script src="games/mahjong.js?v=20261222d"></script>
+<script src="games/baccarat.js?v=20261222d"></script>
+<script src="games/blackjack.js?v=20261222d"></script>
+<script src="games/holdem.js?v=20261222d"></script>
+<script src="games/bigtwo.js?v=20261222d"></script>
+<script src="games/bridge.js?v=20261222d"></script>
 </body>
 </html>
