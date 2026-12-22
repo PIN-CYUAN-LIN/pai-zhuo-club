@@ -463,7 +463,7 @@ body::before{background:var(--fiber),radial-gradient(110% 80% at 50% 25%,transpa
 @media(max-width:430px){.logo{font-size:18px!important}.logo::before{width:24px!important;height:24px!important}}
 .logo{gap:8px}.logo::before{content:'';width:28px;height:28px;border-radius:8px;background:url(img/favicon.png) center/cover;box-shadow:0 0 0 1px rgba(240,205,140,.5),0 2px 4px rgba(0,0,0,.5);flex:none}
 </style>
-<link rel="stylesheet" href="theme-v7.css?v=20261222">
+<link rel="stylesheet" href="theme-v7.css?v=20261222b">
 <main id="view" class="page"></main>
 
 <div class="modal" id="addM"><div class="sheet" id="addS"></div></div>
@@ -482,7 +482,7 @@ window.FIREBASE_CONFIG = {
   appId: "1:1072106558756:web:734359a7cdfab686714fb1"
 };
 </script>
-<script src="games/claude-shim.js?v=20261222"></script>
+<script src="games/claude-shim.js?v=20261222b"></script>
 <script>
 {
 // ===== 錢包與大廳 =====
@@ -493,6 +493,13 @@ try{const t=JSON.parse(localStorage.getItem(KEY));if(t&&typeof t.chips==='number
 if(S.inv==null)S.inv=START+S.log.filter(l=>!l.g&&l.n>0).reduce((a,l)=>a+l.n,0);
 const LOAD_T=S.t||0; // 這台裝置打開時本地存檔的時間，用來跟帳號存檔比新舊
 S.stats=S.stats||{};S.rounds=S.rounds||0;S.hist=S.hist||[{t:Date.now(),c:S.chips,i:S.inv}];
+// 賽季：SEASON 加 1，所有人下次打開（本機和雲端存檔都算）籌碼就重設回起始值；局數和勝率保留，舊數字留在 S.old
+const SEASON=2;
+function season(){if(S.ep===SEASON)return false;const had=S.rounds>0||S.chips!==START||S.inv!==START;
+  if(had){S.old={ep:S.ep||1,chips:S.chips,inv:S.inv,net:S.net,t:S.t||0};Object.assign(S,{chips:START,inv:START,log:[],net:{},hist:[{t:Date.now(),c:START,i:START}]})}
+  S.ep=SEASON;return had}
+const dropTable=()=>{try{localStorage.removeItem('club.holdem')}catch(e){}}; // 德州桌上籌碼另外存，一起清掉
+const NEW_SEASON=season();if(NEW_SEASON){dropTable();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function norm(){if(S.inv==null)S.inv=START+(S.log||[]).filter(l=>!l.g&&l.n>0).reduce((a,l)=>a+l.n,0);S.log=S.log||[];S.net=S.net||{};S.stats=S.stats||{};S.rounds=S.rounds||0;S.hist=S.hist||[{t:Date.now(),c:S.chips,i:S.inv}]}
 const save=()=>{if(CL.hold)return;S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};cloudSync();pushAcct()};
 const $=id=>document.getElementById(id);
@@ -635,8 +642,9 @@ const DEV=Math.random().toString(36).slice(2,9);
 function localPack(){const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('club.')&&k!==KEY)o[k]=localStorage.getItem(k)}}catch(e){}return o}
 function adopt(d,quiet){
   if(!d||!d.S||typeof d.S.chips!=='number')return false;
-  S={chips:START,log:[],net:{},...d.S};norm();
+  S={chips:START,log:[],net:{},...d.S};norm();const fresh=season();
   try{localStorage.setItem(KEY,JSON.stringify(S));for(const [k,v] of Object.entries(d.store||{}))if(k.startsWith('club.')&&k!==KEY&&typeof v==='string')localStorage.setItem(k,v)}catch(e){}
+  if(fresh){dropTable();toast('新賽季開始，籌碼重設回 '+fmt(START))}
   try{pace=+localStorage.getItem('club.pace')||1;mute=localStorage.getItem('club.mute')==='1'}catch(e){}
   showWallet(true);if(!cur)route();else if(!quiet)toast('已載入帳號裡的進度');return true}
 function startAcct(){
@@ -656,7 +664,7 @@ function pushAcct(now){if(CL.hold||!CL.ready||!CL.decided)return;clearTimeout(CL
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){pushAcct(true);cloudSync(true)}});
 function cloudSync(now){if(CL.hold||!CL.ready||!CL.google)return;clearTimeout(CL.tm);CL.tm=setTimeout(async()=>{
   try{const nm=(localStorage.getItem('club.nick')||'').slice(0,10);
-    await CL.db.doc('players/'+CL.uid).set({nm,chips:S.chips,inv:S.inv,gr:growth(S.chips,S.inv),rounds:S.rounds,stats:S.stats,hist:S.hist.slice(-120),log:S.log.slice(0,20),t:Date.now()})}catch(e){CL.err=e&&e.code}},now?200:3000)}
+    await CL.db.doc('players/'+CL.uid).set({nm,ep:SEASON,chips:S.chips,inv:S.inv,gr:growth(S.chips,S.inv),rounds:S.rounds,stats:S.stats,hist:S.hist.slice(-120),log:S.log.slice(0,20),t:Date.now()})}catch(e){CL.err=e&&e.code}},now?200:3000)}
 // ---- Google 登入 ----
 // 訪客照樣能玩；登入後才能領每日籌碼、上排行榜、換裝置接著玩
 // LINE、FB、IG 的內建瀏覽器會被 Google 擋下來，要請玩家改用 Safari／Chrome 打開
@@ -785,7 +793,7 @@ function rankPage(){
   $('rkSave').onclick=()=>{const n=$('rkNick').value.replace(/[\u0000-\u001f<>&"'`]/g,'').trim().slice(0,10);try{localStorage.setItem('club.nick',n)}catch(e){}cloudSync(true);toast('已更新暱稱')};
   let got=false;const tm=setTimeout(()=>{if(!got){const el=$('rkList');if(el)el.innerHTML='<p class="mut" style="margin:0">暫時讀不到排行榜，等一下再回來看。</p>'}},10000);
   rankUnsub=CL.db.collection('players').onSnapshot(snap=>{got=true;clearTimeout(tm);const el=$('rkList');if(!el)return;
-    const all=snap.docs.map(d=>({id:d.id,...d.data()})).filter(p=>typeof p.chips==='number'&&typeof p.inv==='number').map(p=>({...p,gr:growth(p.chips,p.inv)}));
+    const all=snap.docs.map(d=>({id:d.id,...d.data()})).filter(p=>p.ep===SEASON&&typeof p.chips==='number'&&typeof p.inv==='number').map(p=>({...p,gr:growth(p.chips,p.inv)}));
     const ok=all.filter(p=>(p.rounds||0)>=10).sort((a,b)=>b.gr-a.gr),wait=all.filter(p=>(p.rounds||0)<10).sort((a,b)=>(b.rounds||0)-(a.rounds||0));
     const row=(p,i)=>`<button class="rkrow ${p.id===CL.uid?'me':''}" data-p="${esc(p.id)}"><span class="no">${i==null?'–':i+1}</span><span class="nm">${esc(p.nm||'無名玩家')}${p.id===CL.uid?' <span class="mut">（你）</span>':''}<br><span class="mut" style="font-size:12px">${p.rounds||0} 局 · 籌碼 ${fmt(p.chips)}</span></span><b class="${p.gr>0?'pos':p.gr<0?'neg':''}">${pct(p.gr)}</b></button>`;
     el.innerHTML=(ok.length?ok.map((p,i)=>row(p,i)).join(''):'<p class="mut" style="margin:0 0 6px">還沒有人打滿 10 局。</p>')+(wait.length?`<h4 style="margin:12px 0 6px">還沒打滿 10 局</h4>${wait.map(p=>row(p,null)).join('')}`:'');
@@ -844,19 +852,19 @@ $('themeTop').onclick=()=>applyTheme(document.documentElement.dataset.theme==='d
 // 鍵盤快捷鍵：交給目前這桌處理（打字中或彈窗開著時不處理）
 document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;const t=e.target;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;if(document.querySelector('.modal.on'))return;if(cur&&cur.key){if(cur.key(e))e.preventDefault()}});
 window.addEventListener('hashchange',route);
-window.addEventListener('DOMContentLoaded',()=>{showWallet();route()});
+window.addEventListener('DOMContentLoaded',()=>{showWallet();route();if(NEW_SEASON)toast('新賽季開始，籌碼重設回 '+fmt(START))});
 window.Hub.needChips=(n)=>{if(S.chips>=n)return true;toast('籌碼不夠');addSheet();return false};
 }
 </script>
-<script src="games/t3d.js?v=20261222"></script>
-<script src="games/net.js?v=20261222"></script>
-<script src="games/dragon.js?v=20261222"></script>
-<script src="games/mahjong-core.js?v=20261222"></script>
-<script src="games/mahjong.js?v=20261222"></script>
-<script src="games/baccarat.js?v=20261222"></script>
-<script src="games/blackjack.js?v=20261222"></script>
-<script src="games/holdem.js?v=20261222"></script>
-<script src="games/bigtwo.js?v=20261222"></script>
-<script src="games/bridge.js?v=20261222"></script>
+<script src="games/t3d.js?v=20261222b"></script>
+<script src="games/net.js?v=20261222b"></script>
+<script src="games/dragon.js?v=20261222b"></script>
+<script src="games/mahjong-core.js?v=20261222b"></script>
+<script src="games/mahjong.js?v=20261222b"></script>
+<script src="games/baccarat.js?v=20261222b"></script>
+<script src="games/blackjack.js?v=20261222b"></script>
+<script src="games/holdem.js?v=20261222b"></script>
+<script src="games/bigtwo.js?v=20261222b"></script>
+<script src="games/bridge.js?v=20261222b"></script>
 </body>
 </html>
