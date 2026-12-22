@@ -16,7 +16,7 @@
         const off = auth.onAuthStateChanged(au, u=>{ if(u){ off(); res(u) } });
         auth.signInAnonymously(au).catch(e=>{ off(); rej(e) });
       });
-      return { db: rtdb.getDatabase(fa), F: rtdb, uid: user.uid };
+      return { db: rtdb.getDatabase(fa), F: rtdb, uid: user.uid, au, A: auth };
     })();
     boot.catch(()=>{ boot = null });
     return boot;
@@ -65,6 +65,31 @@
     };
   }
 
+  // ---------- 帳號：訪客（匿名）可以綁定 Google ----------
+  // signIn 回傳 'linked'（進度留著、帳號不變）或 'switched'（這個 Google 帳號以前就有進度，改用那一份）
+  function makeAccount(env){
+    const { au, A, db, F } = env;
+    const isG = () => !!au.currentUser && au.currentUser.providerData.some(p => p.providerId === 'google.com');
+    return {
+      google: isG, uid: () => au.currentUser && au.currentUser.uid,
+      async signIn(confirmSwitch){
+        const pv = new A.GoogleAuthProvider(); pv.setCustomParameters({ prompt: 'select_account' });
+        try{ await A.linkWithPopup(au.currentUser, pv); await au.currentUser.getIdToken(true); return 'linked' }
+        catch(e){
+          if(e.code !== 'auth/credential-already-in-use') throw e;
+          const cred = A.GoogleAuthProvider.credentialFromError(e);
+          if(!cred) throw e;
+          if(!await confirmSwitch()) return 'cancel';
+          await A.signInWithCredential(au, cred); return 'switched' }
+      },
+      signOut: () => A.signOut(au),
+      // 每日籌碼：d 是台灣日期的起點、n 是累計領取次數；「一天一次」由資料庫規則把關，不看手機時間
+      async grant(){ const s = await F.get(F.ref(db, 'store/grants/' + env.uid)); return s.val() },
+      now: () => new Promise(r => F.onValue(F.ref(db, '.info/serverTimeOffset'), s => r(Date.now() + (s.val() || 0)), { onlyOnce: true })),
+      claim(d, n){ return F.set(F.ref(db, 'store/grants/' + env.uid), { d, n, t: F.serverTimestamp() }) }
+    };
+  }
+
   // ---------- db（Firestore 風格的 doc / collection 介面）----------
   function makeDb(env){
     const { db, F } = env;
@@ -96,6 +121,7 @@
       if(what === 'room') return lobby || (lobby = makeRoom(env, LOBBY));
       if(what === 'db') return makeDb(env);
       if(what === 'user') return { id: async () => env.uid };
+      if(what === 'account') return makeAccount(env);
       return null;
     }
   };

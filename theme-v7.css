@@ -1948,3 +1948,8 @@ input::placeholder {
 .onl[hidden],.onl [hidden]{display:none!important}
 .onl[data-online]::before,.onl [data-online]::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#6fc295;margin-right:6px;vertical-align:1px}
 .hero-img .hcap .onl{margin:6px 0 0;font-size:14px}
+
+/* ---------- Google 登入按鈕 ---------- */
+.gbtn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:0 20px;border-radius:12px;border:1px solid #cdbfa3;background:#f7f0e1;color:#2b2119;font-weight:700;font-size:15px;cursor:pointer}
+.gbtn:active{transform:translateY(1px)}
+.sheet .gbtn{width:100%}

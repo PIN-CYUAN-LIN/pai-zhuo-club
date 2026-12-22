@@ -10,6 +10,8 @@
 - `games/<遊戲>.js`：每個遊戲一支，用 `Hub.register({id, mount, unmount, key})` 註冊，自己注入自己的 CSS。
 - `games/mahjong-core.js`：麻將引擎（向聽、AI、台數計算），跟介面 `games/mahjong.js` 分開。
 - `games/net.js`：連線對戰共用的牌桌（房主跑引擎，其他人送動作）。七款都能開房：麻將、大老二、德州、橋牌空位補電腦；射龍門、百家樂、二十一點用 `noBots`（空位空著、中途可入座）和 `N.askMany`（同時問多位玩家，例如一起下注）。
+  - 快速配對：`Hub.matcher`（在 net.js；沒有伺服器，各瀏覽器照同一套規則找桌、開桌、併桌），麻將的 `match()` 也用它。配對桌在大廳 presence 帶 `mm:1`。
+  - 在線人數：`Hub.online`，靠大廳 presence 的 `at`（人在哪個遊戲）算；有 `data-online` 的元素會自動更新。
 - `games/t3d.js` + `games/three.min.js`：3D 牌桌（射龍門、二十一點、百家樂在用），不支援 WebGL 時自動退回平面版。
 
 ## 執行
@@ -22,7 +24,9 @@
 - 資料：`db.doc(path)` 對應 `store/<path>` = `{d: JSON 字串}`；排行榜讀 `store/players`。
 - 內容一律存成 JSON 字串，因為 Realtime Database 會吃掉空陣列、不收 undefined。
 - 安全規則在 `database.rules.json`，改了要貼到 Firebase 主控台的 Realtime Database →「規則」發布。
-- 匿名帳號綁瀏覽器，換裝置就是新玩家。籌碼在前端算，排行榜擋不住改程式灌分；要防作弊得把結算搬到伺服器端。
+- 帳號：先用匿名（訪客）登入，可以綁定 Google（`claude.use('account')`，綁定後 uid 不變、進度留著）。訪客能玩單機、開房和配對；登入後才能領每日籌碼、上排行榜、跨裝置。
+- 每日籌碼：`store/grants/<uid>` = `{d, n, t}`，一天一次（台灣時間換日）由資料庫規則擋，金額是 index.html 的 `DAILY`。
+- 籌碼輸贏仍在前端算，懂程式的人還是能改自己的籌碼。要賣籌碼或做有價獎勵之前，一定要先把結算搬到伺服器端。
 
 ## 規則
 

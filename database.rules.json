@@ -13,8 +13,15 @@
       "players": {
         ".read": "auth != null",
         "$uid": {
-          ".write": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && auth.token.email != null",
           ".validate": "newData.child('d').isString() && newData.child('d').val().length < 50000"
+        }
+      },
+      "grants": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && auth.token.email != null && newData.exists() && (!data.exists() || data.child('d').val() < newData.child('d').val())",
+          ".validate": "newData.child('t').val() === now && newData.child('d').val() === (now + 28800000) - (now + 28800000) % 86400000 && newData.child('n').val() === (data.exists() ? data.child('n').val() : 0) + 1"
         }
       },
       "data": {
