@@ -35,6 +35,16 @@
           }
         }
       },
+      "stat": {
+        ".read": "auth != null",
+        "$day": {
+          ".validate": "$day.matches(/^20[0-9]{6}$/)",
+          "$step": {
+            ".write": "auth != null && newData.exists() && newData.val() === (data.exists() ? data.val() : 0) + 1",
+            ".validate": "newData.isNumber() && $step.matches(/^(new|login|play|d1|wk|act)$/)"
+          }
+        }
+      },
       "grants": {
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",

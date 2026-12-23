@@ -42,7 +42,7 @@ const css=`
 .g-holdem .seat .hc{display:flex;justify-content:center;gap:2px;margin:4px 0;--cw:30px}
 .g-holdem .tag{display:inline-block;font-size:11px;border-radius:6px;padding:0 6px;background:rgba(255,255,255,.14);margin-top:2px;white-space:nowrap}
 .g-holdem .bet{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#f3e7c6;font-variant-numeric:tabular-nums}
-.g-holdem .btnD{position:absolute;left:6px;top:6px;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fffaf0,#e6dcc6);color:#2b2622;font:900 11px/22px "Noto Sans TC";text-align:center;box-shadow:0 0 0 2px #b38a3e,0 2px 4px rgba(0,0,0,.45)}
+.g-holdem .btnD{position:absolute;left:6px;top:6px;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fffaf0,#e6dcc6);color:#2b2622;font:900 11px/22px var(--sans);text-align:center;box-shadow:0 0 0 2px #b38a3e,0 2px 4px rgba(0,0,0,.45)}
 .g-holdem .pc.hl{box-shadow:0 0 0 2.5px #e0b65a,0 0 12px rgba(224,182,90,.65)!important;transform:translateY(-4px)}
 .g-holdem .hh{font-size:12px;color:#b9c9c4;margin-top:6px;line-height:1.6}.g-holdem .hh b{color:#e8dcc4;font-weight:600}
 .g-holdem .otg{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#d7e4e0;margin-left:6px}
@@ -290,8 +290,7 @@ function netRender(S,N){
     if(N.seat>=0){if(amt>0)H.banner(root,'你贏了',H.sgn(amt),1500);H.result(amt,(T&&T.bb||20)*10)}}
 }
 
-H.register({id:'holdem',name:'德州撲克',sub:'無限注，對電腦或開房',felt:['#2b4f55','#1c3539'],
-  art:`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:3px;--cw:28px">${[{r:14,s:3},{r:13,s:3},{r:12,s:3},{r:11,s:3},{r:10,s:3}].map(c=>H.card(c)).join('')}</div>`,
+H.register({id:'holdem',
   key(e){const k=e.key.toLowerCase(),c=s=>{const b=root.querySelector(s);if(b&&!b.disabled){b.click();return true}};
     if(k==='f')return c('[data-a=fold]');if(k==='c'||k===' ')return c('[data-a=call]')||c('[data-a=next]');if(k==='r')return c('[data-a=go]')||c('[data-a=raise]');if(k==='enter')return c('[data-a=go]')||c('[data-a=next]')},
   mount(el){root=el;alive=true;UI.res=null;UI.raise=null;UI.next=null;try{UI.odds=localStorage.getItem('club.hOdds')!=='0'}catch(e){UI.odds=true}ONL=null;NET=netTable();const s=H.store('holdem');

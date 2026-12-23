@@ -65,7 +65,7 @@
 
   /* 字型 */
   --v7-serif: "Noto Serif TC", Georgia, serif;
-  --v7-sans: "Noto Sans TC", system-ui, -apple-system, sans-serif;
+  --v7-sans: var(--sans);
 }
 
 /* ---------- 2. 基礎排版與牌室環境背景 ---------- */

@@ -42,7 +42,7 @@ function feltTex(color,label){return canvasTex('felt'+color+label,1024,640,(g,w,
   const grd=g.createRadialGradient(w/2,h*.42,40,w/2,h/2,w*.62);grd.addColorStop(0,shade(color,1.25));grd.addColorStop(1,shade(color,.72));g.fillStyle=grd;g.fillRect(0,0,w,h);
   const id=g.getImageData(0,0,w,h),d=id.data;for(let i=0;i<d.length;i+=4){const n=(Math.random()-.5)*14;d[i]+=n;d[i+1]+=n;d[i+2]+=n}g.putImageData(id,0,0);
   if(label){g.strokeStyle='rgba(240,220,170,.32)';g.lineWidth=3;g.beginPath();g.ellipse(w/2,h*.36,w*.42,h*.5,0,.18*Math.PI,.82*Math.PI);g.stroke();
-    g.fillStyle='rgba(240,220,170,.36)';g.font='700 28px "Noto Sans TC",sans-serif';g.textAlign='center';g.fillText(label,w/2,h*.93)}})}
+    g.fillStyle='rgba(240,220,170,.36)';g.font='700 28px system-ui,sans-serif';g.textAlign='center';g.fillText(label,w/2,h*.93)}})}
 function shade(hex,k){const n=parseInt(hex.slice(1),16);const f=v=>Math.max(0,Math.min(255,Math.round(v*k)));return `rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`}
 function chipTex(color){return canvasTex('chip'+color,256,256,(g,w,h)=>{g.fillStyle=color;g.beginPath();g.arc(128,128,128,0,7);g.fill();
   g.fillStyle='#f6efe0';for(let i=0;i<8;i++){g.save();g.translate(128,128);g.rotate(i*Math.PI/4);g.fillRect(-12,-128,24,34);g.restore()}

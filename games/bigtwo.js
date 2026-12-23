@@ -74,7 +74,7 @@ const css=`
 .g-bigtwo .core2{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center;background:rgba(0,0,0,.12);border-radius:14px;padding:8px 4px}
 .g-bigtwo .core2 .trick .who{margin-bottom:6px}.g-bigtwo .core2 .trick{margin:0;min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .g-bigtwo .core2 .trick .cs{--cw:min(11vw,48px)}
-.g-bigtwo .lead{font:900 18px "Noto Serif TC",serif;color:#e0b65a;text-align:center}.g-bigtwo .lead small{font:400 12px "Noto Sans TC";color:#cdd0e6}
+.g-bigtwo .lead{font:900 18px "Noto Serif TC",serif;color:#e0b65a;text-align:center}.g-bigtwo .lead small{font:400 12px var(--sans);color:#cdd0e6}
 .g-bigtwo .core2 .ann{font-size:13px}.g-bigtwo .cnt{text-align:center;font-size:11px;color:#b9bcd6;margin-top:4px}
 .g-bigtwo .mine2{margin-top:4px}
 .g-bigtwo .me2{display:flex;align-items:center;gap:8px;font-size:14px;padding:0 4px}.g-bigtwo .me2 .yt{color:#e0b65a;font-weight:700}
@@ -228,8 +228,7 @@ function netRender(S,N){
   if(S.st!=='end'&&document.getElementById('b2nx'))H.closeModal();
 }
 
-H.register({id:'bigtwo',name:'大老二',sub:'梅花 3 先出，先出完的贏',felt:['#3d3f5c','#282a40'],
-  art:`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;--cw:34px"><span style="display:flex">${[{r:2,s:3},{r:2,s:2},{r:2,s:1}].map((c,i)=>`<span style="margin-left:${i?-16:0}px">${H.card(c)}</span>`).join('')}</span></div>`,
+H.register({id:'bigtwo',
   key(e){const k=e.key.toLowerCase(),c=s=>{const b=root.querySelector(s);if(b&&!b.disabled){b.click();return true}};
     if(k==='enter')return c('[data-a=play]');if(k==='escape')return c('[data-a=clr]');if(k==='p'||k===' ')return c('[data-a=pass]');if(k==='h')return c('[data-a=hint]')},
   mount(el){root=el;alive=true;PN=['你','阿宏','小美','老李'];NET=netTable();

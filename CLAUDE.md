@@ -6,16 +6,17 @@
 
 - `index.html`：大廳外殼。錢包、排行榜、我的紀錄、路由（`#home`、`#rank`、`#me`、`#<遊戲 id>`）、共用工具（`window.Hub`：發牌、音效、背景音樂、輸贏音效 `result()`、橫幅、彈窗、下注列），以及全站樣式。樣式是一層層往後疊的：檔案最後面的「v5 絨布牌室」那段才是目前的視覺，前面幾段被它覆蓋。
 - `theme-v7.css`：v7「胡桃木私人牌室」整套介面樣式（agy 設計、Claude 整合），在 index.html 所有樣式之後載入，現在的外觀以它為準；最後一段是實測後補的修正。
-- `img/`：大廳插畫（遊戲封面 `cover-<id>.jpg`、首頁橫幅 `hero.jpg`）與網站圖示。index.html 的 `COVERS` 陣列列出有封面的遊戲。
+- `img/`：大廳插畫（遊戲封面 `cover-<id>.webp`、首頁橫幅 `hero.webp`）與網站圖示。`hero.jpg` 只給社群分享預覽用。新圖一律先轉 WebP（640×480、品質約 75）。
+- `fonts.py`、`fonts/`：標題的襯線字只打包網站用到的字，`bump.sh` 會自動跑，有新字才重做；index.html 裡 `/*fonts*/` 到 `/*end*/` 由它改寫，不要手改。內文用手機內建字型（`--sans`），不要再接整套網頁字型。
 - `robots.txt`、`sitemap.xml`、`googlee538defdb201b398.html`：給 Google 搜尋用。最後一個是 Search Console 的擁有權驗證檔，刪掉會失去驗證。
-- `games/<遊戲>.js`：每個遊戲一支，用 `Hub.register({id, mount, unmount, key})` 註冊，自己注入自己的 CSS。
+- `games/<遊戲>.js`：每個遊戲一支，用 `Hub.register({id, mount, unmount, key})` 註冊，自己注入自己的 CSS。名稱、副標、桌布顏色寫在 index.html 的 `GAMES`；程式第一次進那款、或在大廳閒著時才由 `loadGame()` 載入，要先載的檔案列在 `LIBS`。
 - `games/mahjong-core.js`：麻將引擎（向聽、AI、台數計算），跟介面 `games/mahjong.js` 分開。
 - `games/net.js`：連線對戰共用的牌桌（房主跑引擎，其他人送動作）。七款都能開房：麻將、大老二、德州、橋牌空位補電腦；射龍門、百家樂、二十一點用 `noBots`（空位空著、中途可入座）和 `N.askMany`（同時問多位玩家，例如一起下注）。
   - 快速配對：`Hub.matcher`（在 net.js；沒有伺服器，各瀏覽器照同一套規則找桌、開桌、併桌），麻將的 `match()` 也用它。配對桌在大廳 presence 帶 `mm:1`。
   - 在線人數：`Hub.online`，靠大廳 presence 的 `at`（人在哪個遊戲）算；有 `data-online` 的元素會自動更新。
 - `games/skins.js`：牌背外觀（`window.Skins`），平面牌、3D 牌、外觀頁 `#skins` 共用同一張 canvas 圖。`soon:1` 的款式只能登記「想要」（存 `S.want`，跟著排行榜資料的 `w` 欄上雲端；`sv` 是看過外觀頁）。選用的款式在 `club.skin`。開賣前，擁有紀錄必須改由伺服器寫入。
 - `terms.html`、`privacy.html`、`legal.css`：服務條款與隱私權說明。改到蒐集的資料、收費或規則時要一起改；重要變更把 index.html 的 `TERMS` 加 1，玩家會看到一次通知。
-- `img/rating-15.png`：輔15級官方標識，登入頁和大廳都要看得到，顯示不能小於 45×45（法規要求）。
+- `img/rating-15.webp`：輔15級官方標識，登入頁和大廳都要看得到，顯示不能小於 45×45（法規要求）。
 - `games/t3d.js` + `games/three.min.js`：3D 牌桌（射龍門、二十一點、百家樂在用），不支援 WebGL 時自動退回平面版。
 
 ## 執行
@@ -35,6 +36,7 @@
 - 起始籌碼：Google 10,000（`START`）、新訪客 2,000（`START_G`）；訪客存檔帶 `S.gs`，綁 Google 時補 8,000 一次。
 - 每日籌碼：`store/grants/<uid>` = `{d, n, a, t}`，Google 10,000、訪客 2,000，一天一次（台灣時間換日）和金額都由資料庫規則擋；當天訪客領過再綁 Google 可補差額。還沒領時大廳卡片和「＋」紅點會提醒（`paintDue`）。金額是 index.html 的 `DAILY`，改的時候 `database.rules.json` 要一起改並發布。
 - 賽季重設：index.html 的 `SEASON` 加 1，所有人的籌碼、累計投入、紀錄就回到起始值（局數勝率保留，舊值在 `S.old`），排行榜只列同一季的人。
+- 使用人數統計：index.html 的 `fun()`，只在正式網址把總數加到 `store/stat/<YYYYMMDD>/<步驟>`（`new` 打開、`login`、`play` 打完第一局、`d1` 隔天回來、`wk` 第 2～7 天回來，都記在第一次打開那天；`act` 是當天打開的裝置數）。自己測線上版前先執行 `localStorage.setItem('clubfun','"off"')`，才不會算進去。
 - 刪除帳號：「我的紀錄」最下面，`claude.use('account').remove()` 刪排行榜、存檔、登入帳號；`grants` 規則不准刪，會留著。
 - 籌碼輸贏仍在前端算，懂程式的人還是能改自己的籌碼。要賣籌碼或做有價獎勵之前，一定要先把結算搬到伺服器端。
 

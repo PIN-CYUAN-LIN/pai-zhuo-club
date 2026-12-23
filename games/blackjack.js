@@ -231,8 +231,7 @@ function netClick(b){const N=NET,a=b.dataset.n;
   else{const hs=N.S.gs.sp[N.seat].hands,cost=a==='dbl'||a==='split'?hs[N.S.pd.p.h].bet:0;
     if(cost&&!H.needChips(hs.reduce((x,h)=>x+h.bet,0)+cost))return;if(cost)N.more=(N.more||0)+1;N.act(a)}
   H.sfx(a==='bet'||a==='dbl'||a==='split'?'chip':'card');netRender(N.S,N)}
-H.register({id:'blackjack',name:'二十一點',sub:'跟莊家比誰接近 21',felt:['#2f5446','#1f3a30'],
-  art:`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;--cw:36px"><span style="display:flex">${H.card({r:14,s:3})}<span style="margin-left:-14px">${H.card({r:13,s:2})}</span></span></div>`,
+H.register({id:'blackjack',
   mount(el){root=el;alive=true;busy=false;NET=netTable();SES.n=0;SES.net=0;SES.streak=0;const s=H.store('blackjack');st=s&&s.shoe?{...fresh(),...s,phase:'bet',hands:[],dealer:[]}:fresh();
     root.onclick=e=>{const b=e.target.closest('button');if(!b)return;
       if(NET&&NET.on){if(b.dataset.n)netClick(b);else if(b.dataset.bb||b.dataset.chip){if(b.dataset.bb)st.bet=Math.max(10,st.bet+(b.dataset.bb==='+'?10:-10));else H.betChip(st,b.dataset.chip,H.wallet.get());H.sfx('chip');if(NET.S&&NET.S.st!=='lobby')netRender(NET.S,NET)}return}

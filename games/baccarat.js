@@ -31,7 +31,7 @@ const css=`
 .g-baccarat .chips{display:flex;gap:8px;justify-content:space-between;margin-top:10px;flex-wrap:wrap}
 .g-baccarat .chipbtn.on{outline:3px solid var(--hi);outline-offset:2px}
 .g-baccarat .road{margin-top:4px;min-height:0!important;height:auto!important;border:0!important;padding:4px!important;display:grid;grid-auto-flow:column;grid-template-rows:repeat(6,18px);grid-auto-columns:18px;gap:3px;overflow-x:auto;padding:8px;background:transparent;border:1px solid var(--line);border-radius:12px;margin-top:10px}
-.g-baccarat .road i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font:700 10px "Noto Sans TC";color:#fff;font-style:normal}
+.g-baccarat .road i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font:700 10px var(--sans);color:#fff;font-style:normal}
 .g-baccarat .road .B{background:#a3473b}.g-baccarat .road .P{background:#3f6b8f}.g-baccarat .road .T{background:#4d7a4f}
 .g-baccarat .stat{display:flex;gap:12px;font-size:13px;color:var(--mut);margin-top:6px;flex-wrap:wrap}`;
 {const s=document.createElement('style');s.textContent=css;document.head.appendChild(s)}
@@ -185,8 +185,7 @@ function netClick(b){const N=NET,a=b.dataset.n;
   if(a==='clr'){st.nb={};netRender(N.S,N);return}
   if(a==='skip'){st.nb={};N.act({});netRender(N.S,N);return}
   if(a==='bet'){if(!H.needChips(sum(nb)))return;N.act({...nb});H.sfx('chip');netRender(N.S,N)}}
-H.register({id:'baccarat',name:'百家樂',sub:'押莊押閒，看路下注',felt:['#5c3038','#3d1f25'],
-  art:`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:14px;--cw:32px"><span style="display:flex;gap:3px">${H.card({r:9,s:2})}${H.card({r:13,s:3})}</span><span style="display:flex;gap:3px">${H.card({r:4,s:0})}${H.card({r:3,s:1})}</span></div>`,
+H.register({id:'baccarat',
   mount(el){root=el;alive=true;busy=false;NET=netTable();const s=H.store('baccarat');st=s&&s.shoe?{...fresh(),...s}:fresh();
     root.onchange=e=>{if(e.target.id==='sqT'){st.sq=e.target.checked;save()}};
     root.onclick=e=>{const fc=e.target.closest('[data-flip]');if(fc&&flipWait){const side=fc.dataset.flip[0],i=+fc.dataset.flip[1];if(side===st.mine)reveal(side,i);return}

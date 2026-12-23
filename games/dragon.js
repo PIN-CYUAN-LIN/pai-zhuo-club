@@ -165,8 +165,7 @@ function netClick(b){const N=NET,a=b.dataset.n;
   if(a==='pass'){if(!H.needChips(ANTE))return;N.act({a:'pass'})}
   else{const worst=(N.S.gs.pair?3:2)*st.bet+ANTE;if(!H.needChips(Math.min(worst,st.bet+ANTE)))return;N.act({a,bet:st.bet});H.sfx('chip')}
   netRender(N.S,N)}
-H.register({id:'dragon',name:'射龍門',sub:'兩根門柱，射中間',felt:['#7a2f27','#4f1d19'],
-  art:`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:22px;--cw:34px">${H.card({r:3,s:3})}${H.card({r:12,s:2})}</div><div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(8deg);--cw:30px">${H.card(null)}</div>`,
+H.register({id:'dragon',
   mount(el){root=el;alive=true;NET=netTable();SES.n=0;SES.net=0;SES.streak=0;
     st=H.store('dragon')||fresh();if(!st.deck||!st.deck.length)st.deck=H.deck();if(st.phase==='result')st.phase='idle';if(st.phase==='flip'&&!st.pend)st.phase='idle';
     root.onclick=e=>{const b0=e.target.closest('button');
