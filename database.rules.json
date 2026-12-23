@@ -36,9 +36,8 @@
         }
       },
       "stat": {
-        ".read": "auth != null",
         "$day": {
-          ".validate": "$day.matches(/^20[0-9]{6}$/)",
+          ".validate": "$day.matches(/^20[2-3][0-9](0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])$/)",
           "$step": {
             ".write": "auth != null && newData.exists() && newData.val() === (data.exists() ? data.val() : 0) + 1",
             ".validate": "newData.isNumber() && $step.matches(/^(new|login|play|d1|wk|act)$/)"

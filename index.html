@@ -469,7 +469,7 @@ body::before{background:var(--fiber),radial-gradient(110% 80% at 50% 25%,transpa
 @media(max-width:430px){.logo{font-size:18px!important}.logo::before{width:24px!important;height:24px!important}}
 .logo{gap:8px}.logo::before{content:'';width:28px;height:28px;border-radius:8px;background:url(img/favicon.png) center/cover;box-shadow:0 0 0 1px rgba(240,205,140,.5),0 2px 4px rgba(0,0,0,.5);flex:none}
 </style>
-<link rel="stylesheet" href="theme-v7.css?v=20261223110600">
+<link rel="stylesheet" href="theme-v7.css?v=20261223111551">
 <main id="view" class="page"></main>
 
 <div class="modal" id="addM"><div class="sheet" id="addS"></div></div>
@@ -488,8 +488,8 @@ window.FIREBASE_CONFIG = {
   appId: "1:1072106558756:web:734359a7cdfab686714fb1"
 };
 </script>
-<script src="games/skins.js?v=20261223110600"></script>
-<script src="games/claude-shim.js?v=20261223110600"></script>
+<script src="games/skins.js?v=20261223111551"></script>
+<script src="games/claude-shim.js?v=20261223111551"></script>
 <script>
 {
 // ===== 錢包與大廳 =====
@@ -516,15 +516,18 @@ const NEW_SEASON=season();if(NEW_SEASON){dropTable();try{localStorage.setItem(KE
 // ---- 使用人數統計：只送總數（store/stat/<日期>/<步驟>），不送玩家編號 ----
 // 新裝置記在「第一次打開那天」底下：new 打開、login 登入、play 打完第一局、d1 隔天回來、wk 第 2～7 天回來；act 是當天有打開的裝置數
 // 做過哪些記在 localStorage 的 clubfun；改成字串 "off" 這台就不算（自己測試時用）。只有正式網址會送
-const ymd=(t=Date.now())=>new Date(t+288e5).toISOString().slice(0,10).replace(/-/g,'');
-let FUN=null;const funBusy=new Set();
-try{if(location.hostname==='cardroom.live'){FUN=JSON.parse(localStorage.getItem('clubfun'))||{d:localStorage.getItem(KEY)||logged()?'old':ymd(),t:Date.now(),got:{new:1},sent:{}};if(FUN==='off')FUN=null;else localStorage.setItem('clubfun',JSON.stringify(FUN))}}catch(e){FUN=null}
-function fun(step){if(FUN&&!FUN.got[step]){FUN.got[step]=1;funSend()}}
-function funSend(){if(!FUN)return;const keep=()=>{try{localStorage.setItem('clubfun',JSON.stringify(FUN))}catch(e){}},now=ymd(),day=Math.round((Date.parse(new Date(Date.now()+288e5).toISOString().slice(0,10))-Date.parse(new Date(FUN.t+288e5).toISOString().slice(0,10)))/864e5);
-  if(day===1)FUN.got.d1=1;if(day>1&&day<8)FUN.got.wk=1;keep();if(!CL.ac||!CL.ac.stat)return;
-  const send=(d,k,ok)=>{const id=d+k;if(funBusy.has(id))return;funBusy.add(id);CL.ac.stat(d,k).then(()=>{ok();keep()},()=>{}).finally(()=>funBusy.delete(id))};
-  if(FUN.act!==now)send(now,'act',()=>{FUN.act=now});
-  if(FUN.d!=='old')for(const k in FUN.got)if(!FUN.sent[k])send(FUN.d,k,()=>{FUN.sent[k]=1})}
+// 日期用伺服器時間算；開兩個分頁時每次都重讀 clubfun，再用 navigator.locks 排隊，同一台不會重複加
+const ymd=t=>new Date(t+288e5).toISOString().slice(0,10).replace(/-/g,''),ymdN=d=>Date.UTC(d.slice(0,4),d.slice(4,6)-1,d.slice(6))/864e5;
+const funGet=()=>{try{const f=location.hostname==='cardroom.live'&&JSON.parse(localStorage.getItem('clubfun'));return f&&f.got?f:null}catch(e){return null}},funPut=f=>{try{localStorage.setItem('clubfun',JSON.stringify(f))}catch(e){}};
+try{if(!localStorage.getItem('clubfun')&&location.hostname==='cardroom.live')funPut({d:localStorage.getItem(KEY)||logged()?'old':'',got:{new:1},sent:{}})}catch(e){}
+function fun(step){const f=funGet();if(f&&!f.got[step]){f.got[step]=1;funPut(f);funSend()}}
+let funQ=Promise.resolve();
+function funSend(){if(!funGet()||!CL.ac||!CL.ac.stat)return;funQ=funQ.then(()=>navigator.locks?navigator.locks.request('clubfun',funRun):funRun()).catch(()=>{})}
+async function funRun(){const today=ymd(await CL.ac.now()),f=funGet();if(!f)return;
+  if(!f.d)f.d=today;
+  if(f.d!=='old'){const n=ymdN(today)-ymdN(f.d);if(n===1)f.got.d1=1;if(n>1&&n<8)f.got.wk=1}
+  funPut(f);const jobs=f.act===today?[]:[[today,'act']];if(f.d!=='old')for(const k in f.got)if(!f.sent[k])jobs.push([f.d,k]);
+  for(const [d,k] of jobs){try{await CL.ac.stat(d,k)}catch(e){continue}const g=funGet();if(!g)return;if(k==='act')g.act=d;else g.sent[k]=1;funPut(g)}}
 function norm(){if(S.inv==null)S.inv=START+(S.log||[]).filter(l=>!l.g&&l.n>0).reduce((a,l)=>a+l.n,0);S.log=S.log||[];S.net=S.net||{};S.stats=S.stats||{};S.rounds=S.rounds||0;S.hist=S.hist||[{t:Date.now(),c:S.chips,i:S.inv}]}
 const save=()=>{if(CL.hold)return;S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){};cloudSync();pushAcct()};
 const $=id=>document.getElementById(id);
@@ -540,11 +543,13 @@ const GAMES=[
   {id:'bigtwo',name:'大老二',sub:'梅花 3 先出，先出完的贏',felt:['#3d3f5c','#282a40']},
   {id:'bridge',name:'橋牌',sub:'合約橋牌，和電腦搭檔',felt:['#5a4632','#3c2e21']}];let cur=null,routeN=0;
 const LIBS={dragon:['t3d'],baccarat:['t3d'],blackjack:['t3d'],mahjong:['mahjong-core']},jsP={};
-const js=n=>jsP[n]||(jsP[n]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=`games/${n}.js?v=${VER}`;s.onload=ok;s.onerror=()=>{delete jsP[n];s.remove();no(new Error('沒載到 '+n))};document.head.appendChild(s)}));
+// 有些公共 Wi-Fi 會把程式換成登入網頁還回報成功，所以載完要確認東西真的在，不在就當作失敗、下次重抓
+const jsOk=n=>n==='t3d'?!!window.Hub3D:n==='mahjong-core'?typeof tName==='function':!!GAMES.find(g=>g.id===n).mount;let jsTry=0;
+const js=n=>jsP[n]||(jsP[n]=new Promise((ok,no)=>{const s=document.createElement('script'),bad=()=>{delete jsP[n];jsTry++;s.remove();no(new Error('沒載到 '+n))};s.src=`games/${n}.js?v=${VER}${jsTry?'&r='+Date.now():''}`;s.onload=()=>jsOk(n)?ok():bad();s.onerror=bad;document.head.appendChild(s)}));
 async function loadGame(id){for(const n of [...(LIBS[id]||[]),id])await js(n)}
-// 在大廳閒著時先把遊戲都載好，之後點哪款都是馬上開。開了省流量模式就不先載
+// 在大廳閒著時先把遊戲都載好，之後點哪款都是馬上開；中途進了遊戲就停，回大廳再繼續。開了省流量模式就不先載
 let warmed=false;function warm(){if(warmed||(navigator.connection&&navigator.connection.saveData))return;warmed=true;
-  setTimeout(async()=>{for(const g of GAMES)await loadGame(g.id).catch(()=>{})},2500)}
+  setTimeout(async()=>{for(const g of GAMES){if(document.body.classList.contains('ingame')){warmed=false;return}await loadGame(g.id).catch(()=>{})}},2500)}
 const wallet={
   get:()=>S.chips,
   // 變動籌碼：game 是遊戲 id，note 是說明
@@ -970,10 +975,10 @@ async function checkVer(){if(!VER||document.hidden)return;if(Date.now()-verAt>20
     try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(r.ok){const v=(await r.text()).trim();newVer=/^\w{8,20}$/.test(v)&&v!==VER?v:null}}catch(e){}}
   applyUpdate()}
 setInterval(checkVer,60000);setTimeout(checkVer,1500);
-document.addEventListener('visibilitychange',checkVer);window.addEventListener('hashchange',()=>setTimeout(checkVer,300));
+document.addEventListener('visibilitychange',()=>{checkVer();if(!document.hidden)funSend()});window.addEventListener('hashchange',()=>setTimeout(checkVer,300));
 window.Hub.needChips=(n)=>{if(S.chips>=n)return true;toast('籌碼不夠');addSheet();return false};
 }
 </script>
-<script src="games/net.js?v=20261223110600"></script>
+<script src="games/net.js?v=20261223111551"></script>
 </body>
 </html>
