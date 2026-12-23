@@ -18,16 +18,16 @@ function took(me){G.me=me;G.err='';window.Skins&&Skins.setOwned(me.own);G.apply(
 // ---- 籌碼：伺服器的餘額為準 ----
 // q.cur 是正在回報的一筆（編號固定，重送不會重複），q.acc 是還沒送的各遊戲輸贏。
 // 依帳號分開存；名稱不用 club. 開頭，才不會跟著存檔同步到別台裝置重複送。
-let uid='';
+let uid='';const early={}; // early：還沒連上、不知道帳號前的輸贏，先記著
 const rd=k=>{try{return JSON.parse(localStorage.getItem(k+':'+uid))}catch(e){return null}},wr=(k,v)=>{try{v?localStorage.setItem(k+':'+uid,JSON.stringify(v)):localStorage.removeItem(k+':'+uid)}catch(e){}};
-const setUid=async()=>{const ac=await window.claude.use('account');uid=ac.uid()||''};
+const setUid=async()=>{const ac=await window.claude.use('account');uid=ac.uid()||'';if(uid)for(const [g,n] of Object.entries(early)){delete early[g];G.report(n,g)}};
 const Q=()=>rd('gemq')||{cur:null,acc:{}},sumQ=q=>(q.cur?q.cur.n:0)+Object.values(q.acc).reduce((a,b)=>a+b,0);
 const lost=e=>e.code==='net'||e.code==='server'||e.code==='auth'; // 不知道做成沒有：編號留著，之後再送
 // 畫面上的籌碼＝伺服器餘額＋還沒回報的輸贏。牌還沒翻完（held）先不更新，免得提前知道結果
 G.apply=()=>{if(!G.on||!G.me||G.me.move||G.held)return;H().wallet.srv(Math.max(0,G.me.gold+sumQ(Q())))};
 let rt=null;
 // 手機上結算的牌局（麻將、大老二、德州、橋牌、所有連線桌）回報輸贏
-G.report=(n,g)=>{if(!G.on||!n||!uid)return;const q=Q();q.acc[g]=(q.acc[g]||0)+n;wr('gemq',q);clearTimeout(rt);rt=setTimeout(()=>G.flush(),1500)};
+G.report=(n,g)=>{if(!G.on||!n)return;if(!uid){early[g]=(early[g]||0)+n;return}const q=Q();q.acc[g]=(q.acc[g]||0)+n;wr('gemq',q);clearTimeout(rt);rt=setTimeout(()=>G.flush(),1500)};
 let tail=Promise.resolve();const serial=f=>{const p=tail.then(f);tail=p.catch(()=>{});return p};
 async function flushQ(){for(;;){const q=Q();
   if(!q.cur){const ks=Object.keys(q.acc);if(!ks.length)return;const n=sumQ(q);q.acc={};q.cur=n?{req:rid(),at:G.me?G.me.seq:null,n,g:ks.sort().join('+')}:null;wr('gemq',q);if(!n)return}
@@ -75,7 +75,7 @@ G.pay=id=>once(async()=>{const p=G.me.packs.find(x=>x.id===id);if(!p)return;
 let polling=false;G.checkOrder=async()=>{let id;try{id=localStorage.getItem('gemorder')}catch(e){}if(!G.on||!id||polling)return;polling=true;
   try{for(let i=0;i<8;i++){const o=await post({do:'status',id}).catch(e=>e.code==='no'?{st:'gone'}:null);if(o&&o.st!=='new'){try{localStorage.removeItem('gemorder')}catch(e){}if(o.st==='paid'){await G.load();H().sfx('chip');H().toast(`已入帳 ${o.dia} 顆鑽石`)}return}await new Promise(s=>setTimeout(s,3000))}
     try{localStorage.removeItem('gemorder')}catch(e){}H().toast('還沒收到付款結果。有付款的話，晚點會自動入帳')}finally{polling=false}};
-G.erase=()=>G.on?serial(async()=>{await setUid();await post({do:'erase'},2);wr('gemq',null);wr('gemp',null)}):Promise.resolve();
+G.erase=()=>G.on?serial(async()=>{await setUid();await post({do:'erase'},2);wr('gemq',null);wr('gemp',null);try{localStorage.removeItem('gemorder')}catch(e){}}):Promise.resolve();
 G.item=id=>G.me&&G.me.items.find(i=>i.id===id);
 G.price=i=>`${i.cur==='dia'?GEM:''}${H().fmt(i.price)}${i.cur==='dia'?'':' 籌碼'}`;
 // 外觀頁最上面那塊：餘額、可以領的禮物、儲值
